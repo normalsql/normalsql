@@ -1,4 +1,4 @@
-/**
+/*
 
   Copyright 2025 Jason Osgood
 
@@ -25,27 +25,69 @@ administer_key_management
     )
   ;
 
+  schema : name ;
+  new_av_name : name ;
+  attr_dim_name : name ;
+  new_attr_dim_name : name ;
+  database : name ;
+  cluster : name ;
+  password : name ;
+  domain : name ;
+  credential : name ;
+  dimension : name ;
+  partition : name ;
+  c_alias : name ;
+  t_alias : name ;
+  alias : name ;
+
+  expr : 'EXPR' ;
+
 alter_analytic_view
-   : 'ALTER'  'ANALYTIC'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? analytic_view_name
-   (  'RENAME'  'TO'  new_av_name | 'COMPILE'  | alter_add_cache_clause | alter_drop_cache_clause  )
+   : 'ALTER'  'ANALYTIC'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
+   (  'RENAME'  'TO'  new_av_name | 'COMPILE'  | alter_cache_clause
+   )
   ;
+
+alter_cache_clause
+  : ( 'ADD' | 'DROP' ) 'CACHE' 'MEASURE' 'GROUP' '(' ( 'ALL' | name ( ',' name )* ) ')'
+    'LEVELS' '(' name3 ( ',' name3 )* ')'
+  ;
+
+name3
+  : name ( '.' name ( '.' name )? )? ;
 
 alter_attribute_dimension
    : 'ALTER'  'ATTRIBUTE'  'DIMENSION'  ( 'IF'  'EXISTS'  )? ( schema '.' )?
-  attr_dim_name  (  'RENAME'  'TO'  new_attr_dim_name | 'COMPILE'   )
+  name  (  'RENAME'  'TO'  name | 'COMPILE'   )
   ;
 
 alter_audit_policy
-  : 'ALTER'  'AUDIT'  'POLICY'  policy
-  ( 'ADD'   privilege_audit_clause?   action_audit_clause?   role_audit_clause?  )?
-  ( 'DROP'   privilege_audit_clause?   action_audit_clause?   role_audit_clause?  )?
-  ( 'CONDITION'   (  'DROP'  | 'audit_condition'
-    'EVALUATE'  'PER'   (  'STATEMENT'  | 'SESSION'  | 'INSTANCE'   )  ) )?
-  ( 'ONLY'  'TOPLEVEL'  )?
+  : 'ALTER'  'AUDIT'  'name'  name
+  ( ( 'ADD'   | 'DROP' )   privilege_audit_clause?   action_audit_clause?   role_audit_clause?  )?
+  ( 'CONDITION'   (  'DROP'  | 'audit_condition' 'EVALUATE'  'PER'   (  'STATEMENT'  | 'SESSION'  | 'INSTANCE'   )  ) )? ( 'ONLY'  'TOPLEVEL'  )?
   ;
 
+action_audit_clause
+  : standard_actions | component_actions ;
+
+standard_actions
+  : 'ACTIONS'
+//  { { object_action | ALL } [ ( ( column )[ ,column ]... ) ]
+//    ON { DIRECTORY name
+//       | MINING MODEL [ schema. ] object_name
+//       | [ schema. ] object_name }
+//  | { system_action | ALL }
+//  }
+//    [ { object_action | ALL }
+//      ON { DIRECTORY name
+//         | MINING MODEL [ schema. ] object_name
+//         | [ schema. ] object_name }
+//    | { system_action | ALL } ]...
+  ;
+
+
 alter_cluster
-  : 'ALTER'  'CLUSTER'  ( 'IF'  'EXISTS'  )? ( schema '.' )? cluster
+  : 'ALTER'  'CLUSTER'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
    (  physical_attributes_clause
   | 'SIZE'  size_clause
   | ( 'MODIFY'  'PARTITION'  partition )? allocate_extent_clause
@@ -92,7 +134,7 @@ alter_database_link
   ;
 
 alter_dimension
-  : 'ALTER'  'DIMENSION'  ( schema '.' )? dimension
+  : 'ALTER'  'DIMENSION'  ( schema '.' )? name
    (  'ADD'  ( level_clause
         | hierarchy_clause
         | attribute_clause
@@ -102,16 +144,39 @@ alter_dimension
   |
    (  'DROP'  ( 'LEVEL'  level ( 'RESTRICT'  | 'CASCADE'  )?
          | 'HIERARCHY'  hierarchy
-         | 'ATTRIBUTE'  attribute ( 'LEVEL'  level ( 'COLUMN'  column )? )*
+         | 'ATTRIBUTE'  attribute ( 'LEVEL'  level ( 'COLUMN'  name )? )*
          )
    )+
   |
   'COMPILE'
    ;
 
+attribute_clause
+  : 'ATTRIBUTE' level 'DETERMINES'
+   ( dependent_column
+   | '(' dependent_column
+       ( ',' dependent_column )* ')'
+   )
+  ;
+
+extended_attribute_clause
+  : 'ATTRIBUTE' attribute
+   'LEVEL' level 'DETERMINES'
+   ( dependent_column
+   | '(' dependent_column
+       ( ',' dependent_column )* ')'
+   )
+  ;
+
+
+dependent_column : name ;
+
+level : name ;
+hierarchy : name ;
+
 alter_diskgroup
   : 'ALTER'  'DISKGROUP'
-    (  diskgroup_name
+    (  name
      (   (   (  add_disk_clause | drop_disk_clause  )
         ( ','  (  add_disk_clause | drop_disk_clause  ) )*
       | resize_disk_clause
@@ -137,7 +202,7 @@ alter_diskgroup
     | quotagroup_clauses
     | filegroup_clauses
      )
-  |  (  diskgroup_name ( ',' diskgroup_name )*
+  |  (  name ( ',' name )*
     | 'ALL'
       )  (  undrop_disk_clause
       | diskgroup_availability
@@ -147,19 +212,27 @@ alter_diskgroup
   ;
 
 alter_domain
-  : 'ALTER'   'USECASE'?   'DOMAIN'  ( 'IF'  'EXISTS'  )? ( schema '.' )? domain_name
-   '('   '('  'ADD'  | 'MODIFY'  ')'  'DISPLAY'  display_expression"
+  : 'ALTER'   'USECASE'?   'DOMAIN'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
+   '('   '('  'ADD'  | 'MODIFY'  ')'  'DISPLAY'  display_expression
   | 'DROP'  'DISPLAY'
    |  '('  'ADD'  | 'MODIFY'   ')'  'ORDER'  order_expression
   | 'DROP'  'ORDER'   ')'
   | annotations_clause
   ;
 
+annotations_clause
+  : 'ANNOTATIONS' '(' annotation ( ',' annotation )* ')' ;
+
+annotation
+  :
+ ( 'ADD' ( 'IF' 'NOT' 'EXISTS' | 'OR' 'REPLACE' ) | 'DROP' ( 'IF' 'EXISTS' ) | 'REPLACE' ) name string?
+ ;
+
 alter_flashback_archive
   : 'ALTER'  'FLASHBACK'  'ARCHIVE'  flashback_archive
    (  'SET'  'DEFAULT'
-   |  (  'ADD'  | 'MODIFY'   ) 'TABLESPACE'  tablespace flashback_archive_quota?
-  | 'REMOVE'  'TABLESPACE'  tablespace_name
+   |  (  'ADD'  | 'MODIFY'   ) 'TABLESPACE'  name flashback_archive_quota?
+  | 'REMOVE'  'TABLESPACE'  name
   | 'MODIFY'  'RETENTION'  flashback_archive_retention
   | 'PURGE'   (  'ALL'  | 'BEFORE'   (  'SCN'  expr | 'TIMESTAMP'  expr  )  )
   | ( 'NO') ? 'OPTIMIZE'  'DATA'
@@ -167,17 +240,17 @@ alter_flashback_archive
   ;
 
 alter_function
-  : 'ALTER'  'FUNCTION'  ( 'IF'  'EXISTS'  )? ( schema '.' )? function_name
+  : 'ALTER'  'FUNCTION'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
    (  function_compile_clause |  (  'EDITIONABLE'  | 'NONEDITIONABLE'   )  )
   ;
 
 alter_hierarchy
-  : 'ALTER'  'HIERARCHY'  ( 'IF'  'EXISTS'  )? ( schema '.' )? hierarchy_name
-   (  'RENAME'  'TO'  new_hier_name | 'COMPILE'   )
+  : 'ALTER'  'HIERARCHY'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
+   (  'RENAME'  'TO'  name | 'COMPILE'   )
   ;
 
 alter_index
-  : 'ALTER'  'INDEX'  ( schema '.' )? index_name  index_ilm_clause?
+  : 'ALTER'  'INDEX'  ( schema '.' )? name  index_ilm_clause?
    (   (  deallocate_unused_clause
     | allocate_extent_clause
     | shrink_clause
@@ -192,7 +265,7 @@ alter_index
    |  (  'ENABLE'  | 'DISABLE'   )
   | 'UNUSABLE'   'ONLINE'?   (  (  'DEFERRED'  | 'IMMEDIATE'   ) 'INVALIDATION'  )?
   | 'VISIBLE'  | 'INVISIBLE'
-   | 'RENAME'  'TO'  new_name
+   | 'RENAME'  'TO'  name
   | 'COALESCE'   'CLEANUP'?    'ONLY'?    parallel_clause?
   |  (  'MONITORING'  | 'NOMONITORING'   ) 'USAGE'
    | 'UPDATE'  'BLOCK'  'REFERENCES'
@@ -202,24 +275,24 @@ alter_index
   ;
 
 alter_indextype
-  : 'ALTER'  'INDEXTYPE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? indextype
-   (   (  'ADD'  | 'DROP'   ) ( schema '.' )? operator  '('  parameter_types  ')'
-    ( ','  (  'ADD'  | 'DROP'   ) ( schema '.' )? operator  '('  parameter_types  ')'  )*  using_type_clause?
+  : 'ALTER'  'INDEXTYPE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
+   (   (  'ADD'  | 'DROP'   ) ( schema '.' )? name  '('  parameter_types  ')'
+    ( ','  (  'ADD'  | 'DROP'   ) ( schema '.' )? name  '('  parameter_types  ')'  )*  using_type_clause?
   | 'COMPILE'
     )
   ( 'WITH'  'LOCAL'   'RANGE'?   'PARTITION'  )?  storage_table_clause?
   ;
 
 alter_inmemory_join_group
-  : 'ALTER'  'INMEMORY'  'JOIN'  'GROUP'  ( 'IF'  'EXISTS'  )? ( schema '.' )? join_group
-   (  'ADD'  | 'REMOVE'   )  '('  ( schema '.' )? table  '('  column  ')'   ')'
+  : 'ALTER'  'INMEMORY'  'JOIN'  'GROUP'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
+   (  'ADD'  | 'REMOVE'   )  '('  ( schema '.' )? name  '('  name  ')'   ')'
   ;
 
 alter_java
   : 'ALTER'  'JAVA'  ( 'IF'  'EXISTS'  )?
-   (  'SOURCE'  | 'CLASS'   ) ( schema '.' )? object_name
+   (  'SOURCE'  | 'CLASS'   ) ( schema '.' )? name
   ( 'RESOLVER'
-      '('   (  match_string ( ',' )?  (  schema_name | '-'  )  )+  ')'
+      '('   (  string ( ',' )?  (  name | '-'  )  )+  ')'
   )?
    (   (  'COMPILE'  | 'RESOLVE'   )
   | invoker_rights_clause
@@ -228,11 +301,11 @@ alter_java
 
 alter_json_relational_duality_view
   : 'ALTER'  'JSON'   'RELATIONAL'?   'DUALITY'  'VIEW'  ( 'IF'  'EXISTS'  )?
-  view_name duality_view_replication_clause
+  name duality_view_replication_clause
   ;
 
 alter_library
-  : 'ALTER'  'LIBRARY'  ( 'IF'  'EXISTS'  )? ( schema '.' )? library_name
+  : 'ALTER'  'LIBRARY'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
    (  library_compile_clause |  (  'EDITIONABLE'  | 'NONEDITIONABLE'   )  )
   ;
 
@@ -247,7 +320,7 @@ alter_lockdown_profile
 
 alter_materialized_view
   : 'ALTER'  'MATERIALIZED'  'VIEW'  ( 'IF'  'EXISTS'  )?
-  ( schema '.' )? materialized_view
+  ( schema '.' )? name
   ( physical_attributes_clause
   | modify_mv_column_clause
   | table_compression
@@ -277,9 +350,11 @@ alter_materialized_view
    annotations_clause?
   ;
 
+
+
 alter_materialized_view_log
-  : 'ALTER'  'MATERIALIZED'  'VIEW'  'LOG'  ( 'IF'  'EXISTS'  )?  'FORCE'? 
-  'ON'  ( schema '.' )? table
+  : 'ALTER'  'MATERIALIZED'  'VIEW'  'LOG'  ( 'IF'  'EXISTS'  )?  'FORCE'?
+  'ON'  ( schema '.' )? name
   ( physical_attributes_clause
   | add_mv_log_column_clause
   | alter_table_partitioning
@@ -292,9 +367,36 @@ alter_materialized_view_log
   )?  mv_log_augmentation?   mv_log_purge_clause?   for_refresh_clause?
   ;
 
+alter_table_partitioning
+  : modify_table_default_attrs
+  | alter_automatic_partitioning
+  | alter_interval_partitioning
+  | set_subpartition_template
+  | modify_table_partition
+  | modify_table_subpartition
+  | move_table_partition
+  | move_table_subpartition
+  | add_external_partition_attrs
+  | add_table_partition
+  | coalesce_table_partition
+  | drop_external_partition_attrs
+  | drop_table_partition
+  | drop_table_subpartition
+  | rename_partition_subpart
+  | truncate_partition_subpart
+  | split_table_partition
+  | split_table_subpartition
+  | merge_table_partitions
+  | merge_table_subpartitions
+  | exchange_partition_subpart
+  ;
+
+
+
+
 alter_materialized_zonemap
-  : 'ALTER'  'MATERIALIZED'  'ZONEMAP'  ( 'IF'  'EXISTS'  )? ( schema '.' )? zonemap_name
-   (  alter_zonemap_attributes
+  : 'ALTER'  'MATERIALIZED'  'ZONEMAP'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
+   (  alter_zonemap_attributes+
   | zonemap_refresh_clause
   |  (  'ENABLE'  | 'DISABLE'   ) 'PRUNING'
    | 'COMPILE'
@@ -303,41 +405,64 @@ alter_materialized_zonemap
     )
   ;
 
+alter_zonemap_attributes
+  : 'PCTFREE' integer
+  | 'PCTUSED' integer
+  | 'CACHE'
+  | 'NOCACHE'
+  ;
+
 alter_mle_env
   : 'ALTER'  'MLE'  'ENV'  ( 'IF'  'EXISTS'  )? ( schema '.')? name
-   '('  'ADD'  'IMPORTS'   '('   '(' import_name 'MODULE'  ( schema '.')? mle_module_name ')' ( ',' '(' import_name 'MODULE'  ( schema '.')? mle_module_name ')' )*  ')'
-  | 'DROP'  'IMPORTS'   '('   '(' import_name ')' ( ',' '(' import_name ')' )*  ')'
-  | 'ALTER'  'IMPORTS'   '('   '(' import_name 'MODULE'  ( schema '.')? mle_module_name ')'  ( ',' '(' import_name 'MODULE'  ( schema '.')? mle_module_name ')' )*  ')'
-  | 'SET'  'LANGUAGE'  'OPTIONS'  option_string
+   '('  'ADD'  'IMPORTS'   '('   '(' name 'MODULE'  ( schema '.')? name ')' ( ',' '(' name 'MODULE'  ( schema '.')? name ')' )*  ')'
+  | 'DROP'  'IMPORTS'   (  '(' name ')' ( ',' '(' name ')' )*  )
+  | 'ALTER'  'IMPORTS'   (   '(' name 'MODULE'  ( schema '.')? name ')'  ( ',' '(' name 'MODULE'  ( schema '.')? name ')' )* )
+  | 'SET'  'LANGUAGE'  'OPTIONS'  string
   | 'COMPILE'
     ')'
   ;
 
 alter_mle_module
-  : 'ALTER'  'MLE'  'MODULE'  ( 'IF'  'EXISTS'  )? ( schema '.')? module_name
+  : 'ALTER'  'MLE'  'MODULE'  ( 'IF'  'EXISTS'  )? ( schema '.')? name
   'SET'  'METADATA'  'USING'  'CLOB'  ( '(' )? 'CLOB'  ( ')' )?
   ;
 
 alter_operator
-  : 'ALTER'  'OPERATOR'  ( 'IF'  'EXISTS'  )? ( schema '.' )? operator
+  : 'ALTER'  'OPERATOR'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
    (  add_binding_clause
   | drop_binding_clause
   | 'COMPILE'
     )
   ;
 
+add_binding_clause
+  : 'ADD' 'BINDING'
+    '(' parameter_type ( ',' parameter_type )* ')'
+'RETURN' '(' return_type ')'
+implementation_clause?
+using_function_clause
+;
+
+drop_binding_clause
+  : 'DROP' 'BINDING' '(' parameter_type ( ',' parameter_type )* ')'
+'FORCE'?
+;
+
+parameter_type : datatype ;
+return_type : datatype ;
+
 alter_outline
-  : 'ALTER'  'OUTLINE'  ( 'PUBLIC'  | 'PRIVATE'  )? outline
+  : 'ALTER'  'OUTLINE'  ( 'PUBLIC'  | 'PRIVATE'  )? name
    (  'REBUILD'
-   | 'RENAME'  'TO'  new_outline_name
-  | 'CHANGE'  'CATEGORY'  'TO'  new_category_name
+   | 'RENAME'  'TO'  name
+  | 'CHANGE'  'CATEGORY'  'TO'  name
   |  'ENABLE'  | 'DISABLE'
     )+
   ;
 
 alter_package
-  : 'ALTER'  'PACKAGE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? package_name
-   (  package_compile_clause |  (  'EDITIONABLE'  | 'NONEDITIONABLE'   )  )
+  : 'ALTER'  'PACKAGE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
+   (  package_compile_clause |  (  'EDITIONABLE'  | 'name'   )  )
   ;
 
 alter_pluggable_database
@@ -359,27 +484,27 @@ alter_pluggable_database
   ;
 
 alter_pmem_filestore
-  : 'ALTER'  'PMEM'  'FILESTORE'  filestore_name
+  : 'ALTER'  'PMEM'  'FILESTORE'  name
    '('
    '('  ( 'RESIZE'  size_clause )? | autoextend_clause  ')'
-  |  '('  'MOUNT'  (  '(' 'MOUNTPOINT'  file_path | 'BACKINGFILE'  file_name ')'  )?  'FORCE'?    ')'
+  |  '('  'MOUNT'  (  '(' 'MOUNTPOINT'  file_path | 'BACKINGFILE'  name ')'  )?  'FORCE'?    ')'
   | 'DISMOUNT'
     ')'
   ;
 
 alter_procedure
-  : 'ALTER'  'PROCEDURE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? procedure_name
+  : 'ALTER'  'PROCEDURE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
    (  procedure_compile_clause |  (  'EDITIONABLE'  | 'NONEDITIONABLE'   )  )
   ;
 
 alter_profile
-  : 'ALTER'  'PROFILE'  profile 'LIMIT'
+  : 'ALTER'  'PROFILE'  name 'LIMIT'
    ( resource_parameters | password_parameters )+
   ( 'CONTAINER'  '='  (  'CURRENT'  | 'ALL'   ) )?
   ;
 
 alter_property_graph
-  : 'ALTER'  'PROPERTY'  'GRAPH'  ( 'IF'  'EXISTS'  )? ( schema '.' )? graph_name 'COMPILE'
+  : 'ALTER'  'PROPERTY'  'GRAPH'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name 'COMPILE'
    ;
 
 alter_resource_cost
@@ -392,22 +517,24 @@ alter_resource_cost
    )+
   ;
 
+role : name ;
+
 alter_role
   : 'ALTER'  'ROLE'  role
    (  'NOT'  'IDENTIFIED'
    | 'IDENTIFIED'
       (  'BY'  password
-    | 'USING'  ( schema '.' )? package
+    | 'USING'  ( schema '.' )? name
     | 'EXTERNALLY'
-     | 'GLOBALLY'  'AS'  ' ( domain_name_of_directory_group |  '('  'AZURE_ROLE'  '=' value  ')'
-                    | 'IAM_GROUP_NAME'  '=' value )? '
+     | 'GLOBALLY'  'AS'   ( domain_name_of_directory_group |   'AZURE_ROLE'  '=' value
+                    | 'IAM_GROUP_NAME'  '=' value )
      )
    )
   ( 'CONTAINER'  '='  (  'CURRENT'  | 'ALL'   ) )?
   ;
 
 alter_rollback_segment
-  : 'ALTER'  'ROLLBACK'  'SEGMENT'  rollback_segment
+  : 'ALTER'  'ROLLBACK'  'SEGMENT'  name
    (  'ONLINE'
    | 'OFFLINE'
    | storage_clause
@@ -416,7 +543,7 @@ alter_rollback_segment
   ;
 
 alter_sequence
-  : 'ALTER'  'SEQUENCE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? sequence
+  : 'ALTER'  'SEQUENCE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   (
    (  'INCREMENT'  'BY'  | 'START'  'WITH'   ) integer
   |  (  'MAXVALUE'  integer | 'NOMAXVALUE'   )
@@ -450,7 +577,7 @@ alter_session
   ;
 
 alter_synonym
-  : 'ALTER'  ( 'IF'  'EXISTS'  )? 'PUBLIC'?   'SYNONYM'  ( schema '.' )? synonym
+  : 'ALTER'  ( 'IF'  'EXISTS'  )? 'PUBLIC'?   'SYNONYM'  ( schema '.' )? name
    (  'EDITIONABLE'  | 'NONEDITIONABLE'  | 'COMPILE'   )
   ;
 
@@ -471,17 +598,15 @@ alter_system
   | affinity_clauses
   | shutdown_dispatcher_clause
   | 'REGISTER'
-   | 'SET'  alter_system_set_clause
-    alter_system_set_clause*
-  | 'RESET'  alter_system_reset_clause
-    alter_system_reset_clause*
+   | 'SET'  alter_system_set_clause+
+  | 'RESET'  alter_system_reset_clause+
   | 'RELOCATE'  'CLIENT'  client_id
   | cancel_sql_clause
    )
   ;
 
 alter_table
-  : 'ALTER'  'TABLE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? table
+  : 'ALTER'  'TABLE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
    memoptimize_read_clause?   memoptimize_write_clause?
   ( alter_table_properties
   | column_clauses
@@ -501,24 +626,24 @@ alter_table
   ;
 
 alter_tablespace
-  : 'ALTER'  'TABLESPACE'  ( 'IF'  'EXISTS'  )? tablespace alter_tablespace_attrs
+  : 'ALTER'  'TABLESPACE'  ( 'IF'  'EXISTS'  )? name alter_tablespace_attrs
   ;
 
 alter_tablespace_set
-  : 'ALTER'  'TABLESPACE'  'SET'  tablespace_set alter_tablespace_attrs
+  : 'ALTER'  'TABLESPACE'  'SET'  name alter_tablespace_attrs
   ;
 
 alter_trigger
-  : 'ALTER'  'TRIGGER'  ( 'IF'  'EXISTS'  )? ( schema '.' )? trigger_name
+  : 'ALTER'  'TRIGGER'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
    (  trigger_compile_clause
-  |  (  ENABLE| 'DISABLE'   )
-  | 'RENAME'  'TO'  new_name
+  |  (  'ENABLE' | 'DISABLE'   )
+  | 'RENAME'  'TO'  name
   |  (  'EDITIONABLE'  | 'NONEDITIONABLE'   )
    )
   ;
 
 alter_type
-  : 'ALTER'  'TYPE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? type_name
+  : 'ALTER'  'TYPE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
    (  alter_type_clause |  (  'EDITIONABLE'  | 'NONEDITIONABLE'   )  )
   ;
 
@@ -526,20 +651,20 @@ alter_user
   : 'ALTER'  'USER'  ( 'IF'  'EXISTS'  )?
    (  user
      (  'IDENTIFIED'
-       (  '(' 'BY'  password ( 'REPLACE'  old_password )? ')'
-      |  '('  'EXTERNALLY'  ( 'AS'  ' certificate_'DN'  ' | 'AS'  ' kerberos_principal_name ' )? ')'
-      |  '('  'GLOBALLY'  ( 'AS'  '  directory_'DN'?   | ( ( 'AZURE_USER'  | 'AZURE_ROLE'  ) '=' value )?
-                        | ( ( 'IAM_GROUP_NAME'  | 'IAM_PRINCIPAL_NAME'
-                             | 'IAM_PRINCIPAL_OCID'  ) '=' value )? ')'  ')?  ')'
+       (  'BY'  password ( 'REPLACE'  name )?
+      |  'EXTERNALLY'  'AS'  name
+      |  'GLOBALLY'  ( 'AS'  name   |  ( 'AZURE_USER'  | 'AZURE_ROLE'  ) '=' value
+                        |  ( 'IAM_GROUP_NAME'  | 'IAM_PRINCIPAL_NAME'
+                             | 'IAM_PRINCIPAL_OCID'  ) '=' value    )?
       )
     |    'NO'  'AUTHENTICATION'
      | ( 'ADD'  | 'UPDATE'  )   'FACTOR'  'auth_method' 'AS'  'external_name'
-    |  '('  'DEFAULT'  'COLLATION'  collation_name  ')'
-    |  '('  'DEFAULT'  'TABLESPACE'  tablespace  ')'
-    |  'LOCAL'?   'TEMPORARY'  'TABLESPACE'  ( tablespace | tablespace_group_name )
+    |  '('  'DEFAULT'  'COLLATION'  name  ')'
+    |  '('  'DEFAULT'  'TABLESPACE'  name  ')'
+    |  'LOCAL'?   'TEMPORARY'  'TABLESPACE'  name
     |  (  'QUOTA'  ( size_clause
               | 'UNLIMITED'
-               ) 'ON'  tablespace
+               ) 'ON'  name
        )+
     | 'PROFILE'  profile
     | 'DEFAULT'  'ROLE'  ( role ( ',' role )*
@@ -556,17 +681,20 @@ alter_user
      | container_data_clause
      )+
   | user ( ',' user )* proxy_clause
-  }
+  )
   ;
 
+object_type : name+ ;
+profile : name ;
+
 alter_view
-  : 'ALTER'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? view
+  : 'ALTER'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
    (  'ADD'  out_of_line_constraint
   | 'MODIFY'  'CONSTRAINT'  constraint
      (  'RELY'  | 'NORELY'   )
   | 'DROP'   (  'CONSTRAINT'  constraint
          | 'PRIMARY'  'KEY'
-          | 'UNIQUE'   '(' column ( ',' column )* ')'
+          | 'UNIQUE'   '(' name ( ',' name )* ')'
           )
   |  (  'COMPILE'  | 'RECOMPILE'   )
   |  (  'READ'  'ONLY'  | 'READ'  'WRITE'   )
@@ -577,8 +705,8 @@ alter_view
 
 analyze
   : 'ANALYZE'
-    (   (  'TABLE'  ( schema '.' )? table
-    | 'INDEX'  ( schema '.' )? index
+    (   (  'TABLE'  ( schema '.' )? name
+    | 'INDEX'  ( schema '.' )? name
      )  partition_extension_clause?
   | 'CLUSTER'  ( schema '.' )? cluster
    )
@@ -596,39 +724,41 @@ associate_statistics
 
 audit
   : 'AUDIT'
-    (  'POLICY'  policy
-    (  (  'BY'  user ( ',' user)*  )
-    |  (  'EXCEPT'  user ( ',' user)*  )
+    (  'name'  name
+    (  'BY'  user ( ',' user)*
+    | 'EXCEPT'  user ( ',' user)*
     | by_users_with_roles )?
     ( 'WHENEVER'   'NOT'?   'SUCCESSFUL'  )?
    )
   |
-   (  'CONTEXT'  'NAMESPACE'  namespace 'ATTRIBUTES'  attribute ( ',' attribute )*
-    ( ',' 'CONTEXT'  'NAMESPACE'  namespace 'ATTRIBUTES'  attribute ( ',' attribute )* )*
+   (  'CONTEXT'  'NAMESPACE'  name 'ATTRIBUTES'  attribute ( ',' attribute )*
+    ( ',' 'CONTEXT'  'NAMESPACE'  name 'ATTRIBUTES'  attribute ( ',' attribute )* )*
     ( 'BY'  user ( ',' user)* )?
    )
   ;
+
+attribute : name ;
 
 call
   : 'CALL'
     (  routine_clause
   | object_access_expression
    )
-  ( 'INTO'  ':' host_variable
-    (  'INDICATOR'?   ':' indicator_variable )? )?
+  ( 'INTO'  ':' name
+    (  'INDICATOR'?   ':' name )? )?
   ;
 
 comment
   : 'COMMENT'  'ON'
-    (  'AUDIT'  'POLICY'  policy
+    (  'AUDIT'  'name'  name
   | 'COLUMN'  ( schema '.' )?
-     (  table '.' | view '.' | materialized_view '.'  ) column
-  | 'EDITION'  edition_name
-  | 'INDEXTYPE'  ( schema '.' )? indextype
-  | 'MATERIALIZED'  'VIEW'  materialized_view
-  | 'MINING'  'MODEL'  ( schema '.' )? model
-  | 'OPERATOR'  ( schema '.' )? operator
-  | 'TABLE'  ( schema '.' )?  (  table | view  )
+       name '.' name
+  | 'EDITION'  name
+  | 'INDEXTYPE'  ( schema '.' )? name
+  | 'MATERIALIZED'  'VIEW'  name
+  | 'MINING'  'MODEL'  ( schema '.' )? name
+  | 'OPERATOR'  ( schema '.' )? name
+  | 'TABLE'  ( schema '.' )?  name
    )
   'IS'  string
   ;
@@ -637,16 +767,14 @@ commit
   : 'COMMIT'   'WORK'? 
   ( 'COMMENT'  string
   | 'WRITE'  ( 'WAIT'  | 'NOWAIT'  )? ( 'IMMEDIATE'  | 'BATCH'  )?
-  ;
-
   | 'FORCE'  string ( ',' integer )?
   )?
   ;
 
 create_analytic_view
   : 'CREATE'  ( 'OR'  'REPLACE'  )? (  'FORCE'  | 'NOFORCE'   )?
-  'ANALYTIC'  'VIEW'  ( 'IF'  'NOT'  'EXISTS'  )? ( schema '.' )? analytic_view
-  ( 'SHARING'  '='  '('  'METADATA'  | 'NONE'   ')'  )?
+  'ANALYTIC'  'VIEW'  ( 'IF'  'NOT'  'EXISTS'  )? ( schema '.' )? name
+  ( 'SHARING'  '='  ( 'METADATA' | 'NONE' )  )?
   classification_clause*
   using_clause
   dim_by_clause
@@ -658,11 +786,21 @@ create_analytic_view
    qry_transform_clause?
   ;
 
+classification_clause
+  :
+( 'CAPTION' string )?
+( 'DESCRIPTION' string )?
+( 'CLASSIFICATION' name
+  ( 'VALUE' string )?
+  ( 'LANGUAGE' ( string | 'NULL' ) )?
+)*
+;
+
 create_attribute_dimension
   : 'CREATE'  ( 'OR'  'REPLACE'  )? ( 'FORCE'  | 'NOFORCE'  )? 'ATTRIBUTE'  'DIMENSION'
-   ( 'IF'  'NOT'  'EXISTS'  )? ( schema '.' )? attr_dimension
-  ( 'SHARING'  '='  '('  'METADATA'  | 'NONE'   ')'  )?
-  classification_clause* )?
+   ( 'IF'  'NOT'  'EXISTS'  )? ( schema '.' )? name
+  ( 'SHARING'  '='  ( 'METADATA'  | 'NONE'   ) )?
+  classification_clause*
   ( 'DIMENSION'  'TYPE'   (  'STANDARD'  | 'TIME'   ) )?
   attr_dim_using_clause
   attributes_clause
@@ -671,21 +809,23 @@ create_attribute_dimension
   ;
 
 create_audit_policy
-  : 'CREATE'  'AUDIT'  'POLICY'  policy
+  : 'CREATE'  'AUDIT'  'name'  name
    privilege_audit_clause?   action_audit_clause?   role_audit_clause?
   ( 'WHEN'  'audit_condition' 'EVALUATE'  'PER'   (  'STATEMENT'  | 'SESSION'  | 'INSTANCE'   ) )?
   ( 'ONLY'  'TOPLEVEL'  )?
   ( 'CONTAINER'  '='  (  'ALL'  | 'CURRENT'   ) )?
   ;
 
+column_collation_name : name ;
+
 create_cluster
-  : 'CREATE'  'CLUSTER'  ( 'IF'  'NOT'  'EXISTS'  )? ( schema '.' )? cluster ( 'SHARING'  '='  '('  'METADATA'  | 'NONE'   ')'  )?
-   '(' column datatype ( 'COLLATE'  column_collation_name )?  'SORT'? 
-   ( ',' column datatype ( 'COLLATE'  column_collation_name )?  'SORT'?   )*
+  : 'CREATE'  'CLUSTER'  ( 'IF'  'NOT'  'EXISTS'  )? ( schema '.' )? cluster ( 'SHARING'  '='  'METADATA'  | 'NONE'    )?
+   '(' name datatype ( 'COLLATE'  column_collation_name )?  'SORT'?
+   ( ',' name datatype ( 'COLLATE'  column_collation_name )?  'SORT'?   )*
    ')'
   (  (  physical_attributes_clause
     | 'SIZE'  size_clause
-    | 'TABLESPACE'  tablespace
+    | 'TABLESPACE'  name
     | ( 'INDEX'
        | ( 'SINGLE'  'TABLE'  )?
         'HASHKEYS'  integer ( 'HASH'  'IS'  expr )?
@@ -698,9 +838,9 @@ create_cluster
   ;
 
 create_context
-  : 'CREATE'  ( 'OR'  'REPLACE'  )? 'CONTEXT'  namespace
-  'USING'  ( schema '.' )? package
-  ( 'SHARING'  '='  '('  'METADATA'  | 'NONE'   ')'  )?
+  : 'CREATE'  ( 'OR'  'REPLACE'  )? 'CONTEXT'  name
+  'USING'  ( schema '.' )? name
+  ( 'SHARING'  '='  ( 'METADATA' | 'NONE' )  )?
   ( 'INITIALIZED'   (  'EXTERNALLY'  | 'GLOBALLY'   )
   | 'ACCESSED'  'GLOBALLY'
    )?
@@ -739,26 +879,28 @@ create_database
    | database_logging_clauses
   | tablespace_clauses
   | set_time_zone_clause
-  | ( 'BIGFILE'  | 'SMALLFILE'  )? 'USER_DATA'  'TABLESPACE'  tablespace_name
+  | ( 'BIGFILE'  | 'SMALLFILE'  )? 'USER_DATA'  'TABLESPACE'  name
     'DATAFILE'  datafile_tempfile_spec ( ',' datafile_tempfile_spec )*
   | enable_pluggable_database
    )+
   ;
+
+charset : string ;
 
 create_database_link
   : 'CREATE'   'SHARED'?    'PUBLIC'?   'DATABASE'  'LINK'  ( 'IF'  'NOT'  'EXISTS'  )? dblink
   ( 'CONNECT'
       (  'TO'   (  'CURRENT_USER'  | user 'IDENTIFIED'  'BY'  password  dblink_authentication?   )
     | 'WITH'  credential  )
-    }
+
   | dblink_authentication
   )*
-  ( 'USING'  connect_string )?
+  ( 'USING' string )?
   ;
 
 create_dimension
-  : 'CREATE'  'DIMENSION'  ( schema '.' )? dimension
-  level_clause...
+  : 'CREATE'  'DIMENSION'  ( schema '.' )? name
+  level_clause+
    (  hierarchy_clause
   | attribute_clause
   | extended_attribute_clause
@@ -768,28 +910,104 @@ create_dimension
 create_directory
   : 'CREATE'  ( 'OR'  'REPLACE'  )? 'DIRECTORY'  ( 'IF'  'NOT'  'EXISTS'  )? directory
   ( 'SHARING'  '='  (  'METADATA'  | 'NONE'   ) )?
-  'AS'  'path_name'
+  'AS'  string
   ;
 
+
+datatype
+  : character_datatypes
+  | number_datatypes
+  | long_and_raw_datatypes
+  | datetime_datatypes
+  | large_object_datatypes
+//  | rowid_datatypes
+//  | json_datatype
+//  | boolean_datatype
+  ;
+
+character_datatypes
+  : 'CHAR' ( '(' size ( 'BYTE' | 'CHAR' ) ')' )?
+  | 'VARCHAR2' '(' size ( 'BYTE' | 'CHAR' ) ')'
+  | 'NCHAR' ( '(' size ')' )?
+  | 'NVARCHAR2' '(' size ')'
+  ;
+
+number_datatypes
+  : 'NUMBER' ( '(' precision ( ',' scale )? ')' )?
+  | 'FLOAT' ( '(' precision ')' )?
+  | 'BINARY_FLOAT'
+  | 'BINARY_DOUBLE'
+  ;
+
+long_and_raw_datatypes
+  : 'LONG' | 'LONG' 'RAW' | 'RAW' '(' size ')' ;
+
+datetime_datatypes
+  : 'DATE'
+  | 'TIMESTAMP' ( '(' precision ')' )? ( 'WITH' 'LOCAL'? 'TIME' 'ZONE' )?
+  | 'INTERVAL' 'YEAR' ( '(' precision ')' )? 'TO' 'MONTH'
+  | 'INTERVAL' 'DAY' ( '(' precision ')' )? 'TO' 'SECOND' ( '(' precision ')' )?
+  ;
+
+large_object_datatypes
+  : 'BLOB' | 'CLOB' | 'NCLOB' | 'BFILE'
+  | 'ROWID' | 'UROWID' ( '(' size ')' )?
+  ;
+
+ansi_supported_datatypes
+  : 'CHARACTER' 'VARYING'? '(' size ')'
+  | ( 'CHAR' | 'NCHAR' ) 'VARYING' '(' size ')'
+  | 'VARCHAR' '(' size ')'
+  | 'NATIONAL' ( 'CHARACTER' | 'CHAR' ) 'VARYING'? '(' size ')'
+  | ( 'NUMERIC' | 'DECIMAL' | 'DEC' )
+       ( '(' precision ( ',' scale )? ')' )?
+  | 'INTEGER' | 'INT' | 'SMALLINT'
+  | 'FLOAT' ( '(' size ')' )?
+  | 'DOUBLE' 'PRECISION'
+  | 'REAL'
+  ;
+
+precision : number ;
+scale : number ;
+size : number ;
+
+oracle_supplied_types
+  : any_types
+  | XML_types
+  | 'SDO_GEOMETRY'
+  | 'SDO_TOPO_GEOMETRY'
+  | 'SDO_GEORASTER'
+  | 'SDO_GEOMETRY'
+//  | media_types
+  ;
+
+any_types
+  : 'SYS.AnyData' | 'SYS.AnyType' | 'SYS.AnyDataSet'
+  ;
+
+xml_types
+  : 'XMLType' | 'URIType' ;
+
+
 drop_analytic_view
-  : 'DROP'  'ANALYTIC'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? analytic_view_name
+  : 'DROP'  'ANALYTIC'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_attribute_dimension
-  : 'DROP'  'ATTRIBUTE'  'DIMENSION'  ( 'IF'  'EXISTS'  )? ( schema '.' )? attr_dimension_name
+  : 'DROP'  'ATTRIBUTE'  'DIMENSION'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_audit_policy
-  : 'DROP'  'AUDIT'  'POLICY'  policy
+  : 'DROP'  'AUDIT'  'name'  name
   ;
 
 drop_cluster
-  : 'DROP'  'CLUSTER'  ( 'IF'  'EXISTS'  )? ( schema '.' )? cluster
+  : 'DROP'  'CLUSTER'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ( 'INCLUDING'  'TABLES'  ( 'CASCADE'  'CONSTRAINTS'  )? )?
   ;
 
 drop_context
-  : 'DROP'  'CONTEXT'  namespace
+  : 'DROP'  'CONTEXT'  name
   ;
 
 drop_database
@@ -801,76 +1019,76 @@ drop_database_link
   ;
 
 drop_dimension
-  : 'DROP'  'DIMENSION'  ( schema '.' )? dimension
+  : 'DROP'  'DIMENSION'  ( schema '.' )? name
   ;
 
 drop_directory
-  : 'DROP'  'DIRECTORY'  ( 'IF'  'EXISTS'  )? directory_name
+  : 'DROP'  'DIRECTORY'  ( 'IF'  'EXISTS'  )? name
   ;
 
 drop_diskgroup
-  : 'DROP'  'DISKGROUP'  diskgroup_name
+  : 'DROP'  'DISKGROUP'  name
   ( 'FORCE'  'INCLUDING'  'CONTENTS'
    |  (  'INCLUDING'  | 'EXCLUDING'   ) 'CONTENTS'
    )?
   ;
 
 drop_domain
-  : 'DROP'   'USECASE'?   'DOMAIN'  ( 'IF'  'EXISTS'  )? ( schema '.')? domain_name ( 'FORCE'   'PRESERVE'?   )?
+  : 'DROP'   'USECASE'?   'DOMAIN'  ( 'IF'  'EXISTS'  )? ( schema '.')? name ( 'FORCE'   'PRESERVE'?   )?
   ;
 
 drop_edition
-  : 'DROP'  'EDITION'  ( 'IF'  'EXISTS'  )? edition ( 'CASCADE') ?
+  : 'DROP'  'EDITION'  ( 'IF'  'EXISTS'  )? name ( 'CASCADE') ?
   ;
 
 drop_flashback_archive
-  : 'DROP'  'FLASHBACK'  'ARCHIVE'  flashback_archive
+  : 'DROP'  'FLASHBACK'  'ARCHIVE'  name
   ;
 
 drop_function
-  : 'DROP'  'FUNCTION'  ( 'IF'  'EXISTS'  )? ( schema '.' )? function_name
+  : 'DROP'  'FUNCTION'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_hierarchy
-  : 'DROP'  'HIERARCHY'  ( 'IF'  'EXISTS'  )? ( schema '.' )? hierarchy_name
+  : 'DROP'  'HIERARCHY'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_index
-  : 'DROP'  'INDEX'  ( 'IF'  'EXISTS'  )? ( schema '.' )? index  'ONLINE'?    'FORCE'?   (  (  'DEFERRED'  | 'IMMEDIATE'   ) 'INVALIDATION'  )?
+  : 'DROP'  'INDEX'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name  'ONLINE'?    'FORCE'?   (  (  'DEFERRED'  | 'IMMEDIATE'   ) 'INVALIDATION'  )?
   ;
 
 drop_indextype
-  : 'DROP'  'INDEXTYPE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? indextype  'FORCE'? 
+  : 'DROP'  'INDEXTYPE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name  'FORCE'?
   ;
 
 drop_inmemory_join_group
-  : 'DROP'  'INMEMORY'  'JOIN'  'GROUP'  ( 'IF'  'EXISTS'  )? ( schema '.' )? join_group
+  : 'DROP'  'INMEMORY'  'JOIN'  'GROUP'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_java
   : 'DROP'  'JAVA'  ( 'IF'  'EXISTS'  )? (  'SOURCE'  | 'CLASS'  | 'RESOURCE'   )
-  ( schema '.' )? object_name
+  ( schema '.' )? name
   ;
 
 drop_library
-  : 'DROP'  'LIBRARY'  ( 'IF'  'EXISTS'  )? library_name
+  : 'DROP'  'LIBRARY'  ( 'IF'  'EXISTS'  )? name
   ;
 
 drop_lockdown_profile
-  : 'DROP'  'LOCKDOWN'  'PROFILE'  profile_name
+  : 'DROP'  'LOCKDOWN'  'PROFILE'  name
   ;
 
 drop_materialized_view
-  : 'DROP'  'MATERIALIZED'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? materialized_view
+  : 'DROP'  'MATERIALIZED'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ( 'PRESERVE'  'TABLE'  )?
   ;
 
 drop_materialized_view_log
-  : 'DROP'  'MATERIALIZED'  'VIEW'  'LOG'  ( 'IF'  'EXISTS'  )? 'ON'  ( schema '.' )? table
+  : 'DROP'  'MATERIALIZED'  'VIEW'  'LOG'  ( 'IF'  'EXISTS'  )? 'ON'  ( schema '.' )? name
   ;
 
 drop_materialized_zonemap
-  : 'DROP'  'MATERIALIZED'  'ZONEMAP'  ( 'IF'  'EXISTS'  )? ( schema '.' )? zonemap_name
+  : 'DROP'  'MATERIALIZED'  'ZONEMAP'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_mle_env
@@ -878,46 +1096,46 @@ drop_mle_env
   ;
 
 drop_mle_module
-  : 'DROP'  'MLE'  'MODULE'  ( 'IF'  'EXISTS'  )? ( schema '.')? module_name
+  : 'DROP'  'MLE'  'MODULE'  ( 'IF'  'EXISTS'  )? ( schema '.')? name
   ;
 
 drop_operator
-  : 'DROP'  'OPERATOR'  ( 'IF'  'EXISTS'  )? ( schema '.' )? operator  'FORCE'? 
+  : 'DROP'  'OPERATOR'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name  'FORCE'?
   ;
 
 drop_outline
-  : 'DROP'  'OUTLINE'  outline
+  : 'DROP'  'OUTLINE'  name
   ;
 
 drop_package
-  : 'DROP'  'PACKAGE'  ( 'IF'  'EXISTS'  )?  'BODY'?   ( schema '.' )? package
+  : 'DROP'  'PACKAGE'  ( 'IF'  'EXISTS'  )?  'BODY'?   ( schema '.' )? name
   ;
 
 drop_pluggable_database
-  : 'DROP'  'PLUGGABLE'  'DATABASE'  pdb_name  'FORCE'? 
+  : 'DROP'  'PLUGGABLE'  'DATABASE'  name  'FORCE'?
   (  (  'KEEP'  | 'INCLUDING'   ) 'DATAFILES'  )?
   ;
 
 drop_pmem_filestore
-  : 'DROP'  'PMEM'  'FILESTORE'  filestore_name
+  : 'DROP'  'PMEM'  'FILESTORE'  name
   ( 'FORCE'  'INCLUDING'  'CONTENTS'
-   |  '('  'INCLUDING'  | 'EXCLUDING'   ')'  'CONTENTS'  )?
+   |  (  'INCLUDING'  | 'EXCLUDING' )  'CONTENTS'  )?
   ;
 
 drop_procedure
-  : 'DROP'  'PROCEDURE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? procedure
+  : 'DROP'  'PROCEDURE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_profile
-  : 'DROP'  'PROFILE'  profile  'CASCADE'? 
+  : 'DROP'  'PROFILE'  name  'CASCADE'?
   ;
 
 drop_property_graph
-  : 'DROP'  'PROPERTY'  'GRAPH'  ( 'IF'  'EXISTS'  )? ( schema '.' )? graph_name
+  : 'DROP'  'PROPERTY'  'GRAPH'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_restore_point
-  : 'DROP'  'RESTORE'  'POINT'  restore_point ( 'FOR'  'PLUGGABLE'  'DATABASE'  pdb_name )?
+  : 'DROP'  'RESTORE'  'POINT'  name ( 'FOR'  'PLUGGABLE'  'DATABASE'  name )?
   ;
 
 drop_role
@@ -925,44 +1143,44 @@ drop_role
   ;
 
 drop_rollback_segment
-  : 'DROP'  'ROLLBACK'  'SEGMENT'  rollback_segment
+  : 'DROP'  'ROLLBACK'  'SEGMENT'  name
   ;
 
 drop_sequence
-  : 'DROP'  'SEQUENCE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? sequence_name
+  : 'DROP'  'SEQUENCE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_synonym
-  : 'DROP'  ( 'PUBLIC') ? 'SYNONYM'  ( 'IF'  'EXISTS'  )? ( schema '.' )? synonym ( 'FORCE') ?
+  : 'DROP'  'PUBLIC'? 'SYNONYM'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name 'FORCE'?
   ;
 
 drop_table
-  : 'DROP'  'TABLE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? table
+  : 'DROP'  'TABLE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ( 'CASCADE'  'CONSTRAINTS'  )?  'PURGE'? 
   ;
 
 drop_tablespace
-  : 'DROP'  'TABLESPACE'  ( 'IF'  'EXISTS'  )? tablespace
+  : 'DROP'  'TABLESPACE'  ( 'IF'  'EXISTS'  )? name
   (  (  'DROP'  | 'KEEP'   ) 'QUOTA'  )?
   ( 'INCLUDING'  'CONTENTS'  (  (  'AND'  | 'KEEP'   ) 'DATAFILES'  )? ( 'CASCADE'  'CONSTRAINTS'  )? )?
   ;
 
 drop_tablespace_set
-  : 'DROP'  'TABLESPACE'  'SET'  tablespace_set
+  : 'DROP'  'TABLESPACE'  'SET'  name
   (  (  'DROP'  | 'KEEP'   ) 'QUOTA'  )?
   ( 'INCLUDING'  'CONTENTS'  (  (  'AND'  | 'KEEP'   ) 'DATAFILES'  )? ( 'CASCADE'  'CONSTRAINTS'  )? )?
   ;
 
 drop_trigger
-  : 'DROP'  'TRIGGER'  ( 'IF'  'EXISTS'  )? ( schema '.' )? trigger
+  : 'DROP'  'TRIGGER'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_type
-  : 'DROP'  'TYPE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? type_name ( 'FORCE'  | 'VALIDATE'  )?
+  : 'DROP'  'TYPE'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name ( 'FORCE'  | 'VALIDATE'  )?
   ;
 
 drop_type_body
-  : 'DROP'  'TYPE'  'BODY'  ( 'IF'  'EXISTS'  )? ( schema '.' )? type_name
+  : 'DROP'  'TYPE'  'BODY'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name
   ;
 
 drop_user
@@ -970,13 +1188,13 @@ drop_user
   ;
 
 drop_view
-  : 'DROP'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? view ( 'CASCADE'  'CONSTRAINTS'  )?
+  : 'DROP'  'VIEW'  ( 'IF'  'EXISTS'  )? ( schema '.' )? name ( 'CASCADE'  'CONSTRAINTS'  )?
   ;
 
 explain_plan
   : 'EXPLAIN'  'PLAN'
    ( 'SET'  'STATEMENT_ID'  '=' string )?
-  ( 'INTO'  ( schema '.' )? table (  '@'  dblink )? )?
+  ( 'INTO'  ( schema '.' )? name (  '@'  dblink )? )?
   'FOR'  statement
   ;
 
@@ -994,12 +1212,12 @@ flashback_database
 
 flashback_table
   : 'FLASHBACK'  'TABLE'
-   ( schema '.' )? table
-  ( ',' ( schema '.' )? table )*
+   ( schema '.' )? name
+  ( ',' ( schema '.' )? name )*
   'TO'   (   (   (  'SCN'  | 'TIMESTAMP'   ) expr
        | 'RESTORE'  'POINT'  restore_point
         ) (  (  'ENABLE'  | 'DISABLE'   ) 'TRIGGERS'  )?
-     | 'BEFORE'  'DROP'  ( 'RENAME'  'TO'  table )?
+     | 'BEFORE'  'DROP'  ( 'RENAME'  'TO'  name )?
       )
   ;
 
@@ -1016,11 +1234,13 @@ insert
    (  single_table_insert | multi_table_insert  )
   ;
 
+hint : HINT ;
+
 lock_table
-  : 'LOCK'  'TABLE'  ( schema '.' )?  (  table | view  )
+  : 'LOCK'  'TABLE'  ( schema '.' )? name
   ( partition_extension_clause
   |  '@'  dblink
-  )? ( ',' ( schema '.' )?  (  table | view  )
+  )? ( ',' ( schema '.' )? name
     ( partition_extension_clause
     |  '@'  dblink
     )?
@@ -1033,8 +1253,8 @@ lock_table
 
 merge
   : 'MERGE'   hint?
-  'INTO'  ( schema '.' )?  (  table | view  )  t_alias?
-  'USING'   (  ( schema '.' )?  (  table | view  )
+  'INTO'  ( schema '.' )? name t_alias?
+  'USING'   (  ( schema '.' )? name
         |  '('  subquery  ')'
          )  t_alias?
   | values_clause
@@ -1058,28 +1278,28 @@ noaudit_traditional
 
 noaudit_unified
   : 'NOAUDIT'
-    (  'POLICY'  policy (  (  'BY'  user ( ',' user)*  ) | by_users_with_roles )?
+    (  'name'  name (  (  'BY'  user ( ',' user)*  ) | by_users_with_roles )?
     ( 'WHENEVER'   'NOT'?   'SUCCESSFUL'  )?  )
   |
-   (  'CONTEXT'  'NAMESPACE'  namespace 'ATTRIBUTES'  attribute ( ',' attribute )*
-    ( ',' 'CONTEXT'  'NAMESPACE'  namespace 'ATTRIBUTES'  attribute ( ',' attribute )* )*
+   (  'CONTEXT'  'NAMESPACE'  name 'ATTRIBUTES'  attribute ( ',' attribute )*
+    ( ',' 'CONTEXT'  'NAMESPACE'  name 'ATTRIBUTES'  attribute ( ',' attribute )* )*
     ( 'BY'  user ( ',' user)* )?
    )
   ;
 
 purge
   : 'PURGE'
-    (  'TABLE'  table
-  | 'INDEX'  index
-  | 'TABLESPACE'  tablespace ( 'USER'  username )?
-  | 'TABLESPACE'  'SET'  tablespace_set ( 'USER'  username )?
+    (  'TABLE'  name
+  | 'INDEX'  name
+  | 'TABLESPACE'  name ( 'USER'  name )?
+  | 'TABLESPACE'  'SET'  name ( 'USER'  name )?
   | 'RECYCLEBIN'
    | 'DBA_RECYCLEBIN'
     )
   ;
 
 rename
-  : 'RENAME'  old_name 'TO'  new_name
+  : 'RENAME'  name 'TO'  name
   ;
 
 revoke
@@ -1123,13 +1343,13 @@ set_role
 
 set_transaction
   : 'SET'  'TRANSACTION'
-    (   (  'READ'   (  'ONLY'  | 'WRITE'   )
-    | 'ISOLATION'  'LEVEL'
-        (  'SERIALIZABLE'  | 'READ'  'COMMITTED'   )
-    | 'USE'  'ROLLBACK'  'SEGMENT'  rollback_segment
-     ) ( 'NAME'  string )?
-  | 'NAME'  string
-   )
+    ( ( 'READ'   (  'ONLY'  | 'WRITE'   )
+      | 'ISOLATION'  'LEVEL' (  'SERIALIZABLE'  | 'READ'  'COMMITTED'   )
+      | 'USE'  'ROLLBACK'  'SEGMENT'  name
+      )
+      ( 'NAME'  string )?
+    | 'NAME'  string
+    )
   ;
 
 truncate_cluster
@@ -1138,7 +1358,7 @@ truncate_cluster
   ;
 
 truncate_table
-  : 'TRUNCATE'  'TABLE'  ( schema '.')? table
+  : 'TRUNCATE'  'TABLE'  ( schema '.')? name
   (  ( 'PRESERVE'  | 'PURGE'  ) 'MATERIALIZED'  'VIEW'  'LOG'  )?
   (  ( 'DROP'   'ALL'?   | 'REUSE'  ) 'STORAGE'  )?  'CASCADE'? 
   ;
@@ -1158,24 +1378,28 @@ update
 
 
 abs
-  : 'ABS'  '(' n ')'
+  : 'ABS'  '(' number ')'
   ;
 
 acos
-  : 'ACOS'  '(' n ')'
+  : 'ACOS'  '(' number ')'
   ;
 
 add_months
-  : 'ADD_MONTHS'  '(' date',' integer ')'
+  : 'ADD_MONTHS'  '(' date ',' integer ')'
   ;
 
-aggregate_function
-  : Aggregate functions return a single result row based on groups of rows',' rather than on single
-  rows.
-  ;
+
 
 analytic_function
-  : analytic_function '('  arguments?  ')'  'OVER'   (  window_name |  '(' analytic_clause ')'  )
+  : analytic_function '('  arguments*  ')'  'OVER'   (  name |  '(' analytic_clause ')'  )
+  ;
+
+arguments
+  : '(' name ':' value ')' ;
+
+analytic_clause
+  : ( query_partition_clause | name )? ( order_by_clause windowing_clause? )?
   ;
 
 any_value
@@ -1232,23 +1456,24 @@ asciistr
   ;
 
 asin
-  : 'ASIN'  '(' n ')'
+  : 'ASIN'  '(' number ')'
   ;
 
 atan
-  : 'ATAN'  '(' n ')'
+  : 'ATAN'  '(' number ')'
   ;
 
 atan2
-  : ATAN2 '(' n1 ',' n2 ')'
+  : 'ATAN2' '('  number  ','  number  ')'
   ;
 
+// FAIL
 avg
-  : 'AVG'  '(' ( 'DISTINCT'  | 'ALL'  )? expr ')'  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+  : 'AVG'  '(' ( 'DISTINCT'  | 'ALL'  )? expr ')'  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 bfilename
-  : 'BFILENAME'  '(' 'directory'',' 'filename' ')'
+  : 'BFILENAME'  '(' string ',' string ')'
   ;
 
 bin_to_num
@@ -1256,11 +1481,11 @@ bin_to_num
   ;
 
 bitand
-  : 'BITAND'  '(' expr1',' expr2 ')'
+  : 'BITAND'  '(' expr ',' expr ')'
   ;
 
 bit_and_agg
-  : 'BIT_AND_AGG'   '('  ( 'DISTINCT'  | 'ALL'  | 'UNIQUE') ? expr  ')'
+  : 'BIT_AND_AGG'   '('  ( 'DISTINCT'  | 'ALL'  | 'UNIQUE' )? expr  ')'
   ;
 
 bitmap_bit_position
@@ -1292,13 +1517,13 @@ bit_xor_agg
   ;
 
 boolean_and_agg
-  : 'BOOLEAN_AND_AGG'   '('  ( 'DISTINCT'  | 'ALL'  )? boolean_expr  ')'
-  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+  : 'BOOLEAN_AND_AGG'   '('  ( 'DISTINCT'  | 'ALL'  )? expr  ')'
+  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 boolean_or_agg
-  : 'BOOLEAN_OR_AGG'   '('  ( 'DISTINCT'  | 'ALL'  )? boolean_expr  ')'
-  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+  : 'BOOLEAN_OR_AGG'   '('  ( 'DISTINCT'  | 'ALL'  )? expr  ')'
+  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 cardinality
@@ -1306,7 +1531,7 @@ cardinality
   ;
 
 cast
-  : 'CAST'  '('  (  expr | 'MULTISET'   '(' subquery ')'   ) 'AS'  type_name
+  : 'CAST'  '('  (  expr | 'MULTISET'   '(' subquery ')'   ) 'AS'  name
   ( 'DEFAULT'  return_value 'ON'  'CONVERSION'  'ERROR'  )?
   ( ',' fmt ( ',' 'nlsparam' )? )? ')'
   ;
@@ -1320,7 +1545,7 @@ ceil_interval
   ;
 
 ceil_number
-  : 'CEIL'  '(' n ')'
+  : 'CEIL'  '(' number ')'
   ;
 
 chartorowid
@@ -1328,60 +1553,60 @@ chartorowid
   ;
 
 checksum
-  : 'CHECKSUM'   '('  ( 'DISTINCT'  | 'ALL'  )? expr  ')'  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+  : 'CHECKSUM'   '('  ( 'DISTINCT'  | 'ALL'  )? expr  ')'  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 chr
-  : 'CHR'  '(' n ( 'USING'  'NCHAR_CS'  )? ')'
+  : 'CHR'  '(' number ( 'USING'  'NCHAR_CS'  )? ')'
   ;
 
 cluster_details_aggregate
-  : 'CLUSTER_DETAILS'   '('  ( schema '.' )? model
-  ( ',' cluster_id ( ',' top'N'  )? )? ( 'DESC'  | 'ASC'  | 'ABS'  )?
+  : 'CLUSTER_DETAILS'   '('  ( schema '.' )? name
+  ( ',' cluster_id ( ',' topN  )? )? ( 'DESC'  | 'ASC'  | 'ABS'  )?
   mining_attribute_clause  ')'
   ;
 
 cluster_details_analytic
-  : 'CLUSTER_DETAILS'   '('  'INTO'  n
+  : 'CLUSTER_DETAILS'   '('  'INTO'   number
   ( ',' cluster_id ( ',' top'N'  )? )? ( 'DESC'  | 'ASC'  | 'ABS'  )?
   mining_attribute_clause  ')'
-  'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+  'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 cluster_distance_aggregate
-  : 'CLUSTER_DISTANCE'   '('  ( schema '.' )? model ( ',' cluster_id )? mining_attribute_clause  ')'
+  : 'CLUSTER_DISTANCE'   '('  ( schema '.' )? name ( ',' cluster_id )? mining_attribute_clause  ')'
   ;
 
 cluster_distance_analytic
-  : 'CLUSTER_DISTANCE'   '('  'INTO'  n ( ',' cluster_id)? mining_attribute_clause  ')'
-  'OVER'   (  window_name |  '('   window_name?  mining_analytic_clause  ')'   )
+  : 'CLUSTER_DISTANCE'   '('  'INTO'  number ( ',' cluster_id)? mining_attribute_clause  ')'
+  'OVER'   (  name |  '('   name?  mining_analytic_clause  ')'   )
   ;
 
 cluster_id_aggregate
-  : 'CLUSTER_ID'   '('  ( schema '.' )? model mining_attribute_clause  ')'
+  : 'CLUSTER_ID'   '('  ( schema '.' )? name mining_attribute_clause  ')'
   ;
 
 cluster_id_analytic
-  : 'CLUSTER_ID'   '('  'INTO'  n mining_attribute_clause  ')'
-  'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+  : 'CLUSTER_ID'   '('  'INTO'  number mining_attribute_clause  ')'
+  'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 cluster_probability_aggregate
-  : 'CLUSTER_PROBABILITY'   '('  ( schema '.' )? model ( ',' cluster_id )? mining_attribute_clause  ')'
+  : 'CLUSTER_PROBABILITY'   '('  ( schema '.' )? name ( ',' cluster_id )? mining_attribute_clause  ')'
   ;
 
 cluster_probability_analytic
-  : 'CLUSTER_PROBABILITY'   '('  'INTO'  n ( ',' cluster_id)? mining_attribute_clause  ')'
-  'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+  : 'CLUSTER_PROBABILITY'   '('  'INTO'  number ( ',' cluster_id)? mining_attribute_clause  ')'
+  'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 cluster_set_aggregate
-  : 'CLUSTER_SET'   '('  ( schema '.' )? model ( ',' top'N'  ( ',' cutoff )? )? mining_attribute_clause  ')'
+  : 'CLUSTER_SET'   '('  ( schema '.' )? name ( ',' top'N'  ( ',' cutoff )? )? mining_attribute_clause  ')'
   ;
 
 cluster_set_analytic
-  : 'CLUSTER_SET'   '('  'INTO'  n ( ',' top'N'  ( ',' cutoff)? )? mining_attribute_clause  ')'
-  'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+  : 'CLUSTER_SET'   '('  'INTO'  number ( ',' top'N'  ( ',' cutoff)? )? mining_attribute_clause  ')'
+  'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 coalesce
@@ -1393,7 +1618,7 @@ collation
   ;
 
 collect
-  : 'COLLECT'  '('  ( 'DISTINCT'  | 'UNIQUE'  )? column ( 'ORDER'  'BY'  expr )?  ')'
+  : 'COLLECT'  '('  ( 'DISTINCT'  | 'UNIQUE'  )? name ( 'ORDER'  'BY'  expr )?  ')'
   ;
 
 compose
@@ -1428,12 +1653,17 @@ con_name_to_id
   : 'CON_NAME_TO_ID'  '(' container_name ')'
   ;
 
+container_name : name ;
+container_guid : name ;
+container_uid : name ;
+container_dbid : name ;
+
 con_uid_to_id
   : 'CON_UID_TO_ID'  '(' container_uid ')'
   ;
 
 concat
-  : 'CONCAT'  '(' char1',' char2 ')'
+  : 'CONCAT'  '(' string',' string ')'
   ;
 
 convert
@@ -1441,12 +1671,12 @@ convert
   ;
 
 corr
-  : 'CORR'  '(' expr1',' expr2 ')'  ( 'OVER'   (  window_name |  '('  mining_analytic_clause ')'   ) )?
+  : 'CORR'  '(' expr ',' expr ')'  ( 'OVER'   (  name |  '('  mining_analytic_clause ')'   ) )?
   ;
 
 corr_k_corr_s
     : (  'CORR_K'  | 'CORR_S'   )
-   '(' expr1',' expr2
+   '(' expr ',' expr
   ( ','  (  'COEFFICIENT'
      | 'ONE_SIDED_SIG'
      | 'ONE_SIDED_SIG_POS'
@@ -1458,38 +1688,38 @@ corr_k_corr_s
   ;
 
 cos
-  : 'COS'  '(' n ')'
+  : 'COS'  '(' number ')'
   ;
 
 cosh
-  : 'COSH'  '(' n ')'
+  : 'COSH'  '(' number ')'
   ;
 
 cosine_distance
-  : 'COSINE_DISTANCE'   '('  expr1',' expr2  ')'
+  : 'COSINE_DISTANCE'   '('  expr ',' expr  ')'
   ;
 
 count
-  : 'COUNT'  '('  (  * | ( 'DISTINCT'  | 'ALL'  )? expr  ) ')'
-  ( 'OVER'   (  window_name |  '(' mining_analytic_clause ')'   ) )?
+  : 'COUNT'  '('  (  '*' | ( 'DISTINCT'  | 'ALL'  )? expr  ) ')'
+  ( 'OVER'   (  name |  '(' mining_analytic_clause ')'   ) )?
   ;
 
 covar_pop
-  : 'COVAR_POP'  '(' expr1',' expr2 ')'
-  ( 'OVER'   (  window_name |  '(' mining_analytic_clause ')'   ) )?
+  : 'COVAR_POP'  '(' expr ',' expr ')'
+  ( 'OVER'   (  name |  '(' mining_analytic_clause ')'   ) )?
   ;
 
 covar_samp
-  : 'COVAR_SAMP'  '(' expr1',' expr2 ')'
-  ( 'OVER'   (  window_name |  '(' mining_analytic_clause ')'   ) )?
+  : 'COVAR_SAMP'  '(' expr ',' expr ')'
+  ( 'OVER'   (  name |  '(' mining_analytic_clause ')'   ) )?
   ;
 
 cube_table
   : 'CUBE_TABLE'
-    '('  '  (  schema '.'cube (  ( 'HIERARCHY'  | 'HRR'  ) dimension hierarchy )*
-      | schema '.'dimension (  ( 'HIERARCHY'  | 'HRR'  ) dimension? hierarchy )?
+    '(' (  schema '.' name (  ( 'HIERARCHY'  | 'HRR'  ) dimension hierarchy )*
+       | schema '.' name (  ( 'HIERARCHY'  | 'HRR'  ) dimension? hierarchy )?
        )
-    '
+
    ')'
   ;
 
@@ -1506,7 +1736,7 @@ cume_dist_aggregate
 cume_dist_analytic
   : 'CUME_DIST'  '('  ')'
   'OVER'
-    (  window_name |  '('   (  window_name? | query_partition_clause?  ) order_by_clause ')'
+    (  name |  '('   (  name? | query_partition_clause?  ) order_by_clause ')'
    )
   ;
 
@@ -1523,11 +1753,11 @@ cv
   ;
 
 dataobj_to_mat_partition
-  : 'DATAOBJ_TO_MAT_PARTITION'  '('  table',' partition_id  ')'
+  : 'DATAOBJ_TO_MAT_PARTITION'  '('  name',' partition_id  ')'
   ;
 
 dataobj_to_partition
-  : 'DATAOBJ_TO_PARTITION'  '('  table',' partition_id  ')'
+  : 'DATAOBJ_TO_PARTITION'  '('  name',' partition_id  ')'
   ;
 
 dbtimezone
@@ -1535,7 +1765,7 @@ dbtimezone
    ;
 
 decode
-  : 'DECODE'  '(' expr',' search',' result ( ',' search',' result )* ( ',' default )? ')'
+  : 'DECODE'  '(' expr ',' search',' result ( ',' search',' result )* ( ',' default )? ')'
   ;
 
 decompose
@@ -1554,8 +1784,8 @@ dense_rank_aggregate
 
 dense_rank_analytic
   : 'DENSE_RANK'  '('   ')'  'OVER'
-    (  window_name
-  |  '('  (  window_name? | query_partition_clause?  ) order_by_clause  ')'
+    (  name
+  |  '('  (  name? | query_partition_clause?  ) order_by_clause  ')'
    )
   ;
 
@@ -1588,7 +1818,7 @@ domain_order
   ;
 
 dump
-  : 'DUMP'  '(' expr( ',' return_fmt ( ',' start_position ( ',' length )? )? )? ')'
+  : 'DUMP'  '(' expr ( ',' return_fmt ( ',' position ( ',' length )? )? )? ')'
   ;
 
 element_number
@@ -1600,16 +1830,16 @@ empty_blob_empty_clob
   ;
 
 every
-  : 'EVERY'   '('  ( 'DISTINCT'  | 'ALL'  )? boolean_expr  ')'
-  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+  : 'EVERY'   '('  ( 'DISTINCT'  | 'ALL'  )? expr  ')'
+  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 existsnode
-  : 'EXISTSNODE'  '(' XMLType_instance',' XPath_string ( ',' namespace_string )? ')'
+  : 'EXISTSNODE'  '(' XMLType_instance',' XPath_string ( ',' string )? ')'
   ;
 
 exp
-  : 'EXP'  '(' n ')'
+  : 'EXP'  '(' number ')'
   ;
 
 extract_datetime
@@ -1637,30 +1867,30 @@ extractvalue
   ;
 
 feature_compare
-  : 'FEATURE_COMPARE'   '('  ( schema '.' )? model
+  : 'FEATURE_COMPARE'   '('  ( schema '.' )? name
   mining_attribute_clause 'AND'  mining_attribute_clause  ')'
   ;
 
 feature_details_aggregate
-  : 'FEATURE_DETAILS'   '('  ( schema '.' )? model
+  : 'FEATURE_DETAILS'   '('  ( schema '.' )? name
   ( ',' feature_id ( ',' top'N'  )? )? ( 'DESC'  | 'ASC'  | 'ABS'  )?
   mining_attribute_clause  ')'
   ;
 
 feature_details_analytic
-  : 'FEATURE_DETAILS'   '('  'INTO'  n
+  : 'FEATURE_DETAILS'   '('  'INTO'  number
   ( ',' feature_id ( ',' top'N'  )? )? ( 'DESC'  | 'ASC'  | 'ABS'  )?
   mining_attribute_clause  ')'
-  'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+  'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 feature_id_aggregate
-  : 'FEATURE_ID'  '('  ( schema '.' )? model mining_attribute_clause  ')'
+  : 'FEATURE_ID'  '('  ( schema '.' )? name mining_attribute_clause  ')'
   ;
 
 feature_id_analytic
-  : 'FEATURE_ID'   '('  'INTO'  n mining_attribute_clause  ')'
-  'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+  : 'FEATURE_ID'   '('  'INTO'  number mining_attribute_clause  ')'
+  'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 feature_set_aggregate
@@ -1668,8 +1898,8 @@ feature_set_aggregate
   ;
 
 feature_set_analytic
-  : 'FEATURE_SET'   '('  'INTO'  n ( ',' top'N'  ( ',' cutoff )? )? mining_attribute_clause  ')'
-  'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+  : 'FEATURE_SET'   '('  'INTO'  number ( ',' top'N'  ( ',' cutoff )? )? mining_attribute_clause  ')'
+  'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 feature_value_aggregate
@@ -1677,8 +1907,8 @@ feature_value_aggregate
   ;
 
 feature_value_analytic
-  : 'FEATURE_VALUE'   '('  'INTO'  n ( ',' feature_id )? mining_attribute_clause  ')'
-  'OVER'   (  window_name |  window_name?  mining_analytic_clause  )
+  : 'FEATURE_VALUE'   '('  'INTO'  number ( ',' feature_id )? mining_attribute_clause  ')'
+  'OVER'   (  name |  name?  mining_analytic_clause  )
   ;
 
 first
@@ -1691,7 +1921,7 @@ first
     ( 'NULLS'   (  'FIRST'  | 'LAST'   ) )?
    )*
    ')'
-  ( 'OVER'   (  window_name |  '('  window_name?  query_partition_clause ')'   ) )?
+  ( 'OVER'   (  name |  '('  name?  query_partition_clause ')'   ) )?
   ;
 
 first_value
@@ -1699,7 +1929,7 @@ first_value
     (   '(' expr ')'  (  ( 'RESPECT'  | 'IGNORE'  ) 'NULLS'  )?
   |  '(' expr (  ( 'RESPECT'  | 'IGNORE'  ) 'NULLS'  )? ')'
    )
-  'OVER'   (  window_name |  '(' analytic_clause ')'   )
+  'OVER'   (  name |  '(' analytic_clause ')'   )
   ;
 
 floor_datetime
@@ -1711,7 +1941,7 @@ floor_interval
   ;
 
 floor_number
-  : 'FLOOR'  '(' n ')'
+  : 'FLOOR'  '(' number ')'
   ;
 
 from_tz
@@ -1747,26 +1977,32 @@ initcap
   : 'INITCAP'  '(' char ')'
   ;
 
+char : string ;
+
 inner_product
-  : 'INNER_PRODUCT'   '('  expr1 ',' expr2  ')'
+  : 'INNER_PRODUCT'   '('  expr ',' expr  ')'
   ;
 
 instr
     : (  'INSTR'
    | 'INSTRB'
    | 'INSTRC'
-   | INSTR2
-  | INSTR4
+   | 'INSTR2'
+  | 'INSTR4'
    )
-   '(' string ',' substring ( ',' position ( ',' occurrence )? )? ')'
+   '(' string ',' string ( ',' position ( ',' occurrence )? )? ')'
   ;
+
+
+position : number ;
+occurrence : number ;
 
 iteration_number
   : 'ITERATION_NUMBER'
    ;
 
 is_uuid
-  : 'IS_UUID'  '('  uuid_string  ')'
+  : 'IS_UUID'  '('  string  ')'
   ;
 
 json_array
@@ -1870,21 +2106,21 @@ kurtosis_samp
   : 'KURTOSIS_SAMP'   '('  (  ( 'DISTINCT'  | 'ALL'  | 'UNIQUE'  ) )? x expr  ')'
   ;
 
-l1-distance
-  : L1_'DISTANCE'   '('  expr1 ',' expr2  ')'
+l1_distance
+  : 'L1_DISTANCE'   '('  expr ',' expr  ')'
   ;
 
-l2-distance
-  : L2_'DISTANCE'   '('  expr1 ',' expr2  ')'
+l2_distance
+  : 'L2_DISTANCE'   '('  expr ',' expr  ')'
   ;
 
 lag
   : 'LAG'
-    (   '('  value_expr ( ',' offset ( ',' default)? )? ')'  (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )?
-  |  '('  value_expr (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )? ( ',' offset ( ',' default)? )?  ')'
+    (   '('  value_expr ( ',' expr ( ',' default)? )? ')'  (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )?
+  |  '('  value_expr (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )? ( ',' expr ( ',' default)? )?  ')'
    )
-  'OVER'   (  window_name
-       |  '('  (  window_name? | query_partition_clause?  ) order_by_clause  ')'
+  'OVER'   (  name
+       |  '('  (  name? | query_partition_clause?  ) order_by_clause  ')'
         )
   ;
 
@@ -1897,7 +2133,7 @@ last
     ( 'NULLS'   (  'FIRST'  | 'LAST'   ) )?
    )*
    ')'
-  ( 'OVER'   (  window_name |  '('   window_name?  query_partition_clause  ')'   )
+  ( 'OVER'   (  name |  '('   name?  query_partition_clause  ')'   )
   )?
   ;
 
@@ -1909,17 +2145,17 @@ last_value
   : 'LAST_VALUE'
    (  '(' expr ')'  (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )?
   |  '(' expr (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )? ')'
-  'OVER'   (  window_name |  '(' analytic_clause ')'   )
+  'OVER'   (  name |  '(' analytic_clause ')'   )
 )
   ;
 
 lead
   : 'LEAD'
-    (   '('  value_expr ( ',' offset ( ',' default)? )?  ')'  (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )?
-  |  '('  value_expr (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )? ( ',' offset ( ',' default)? )?  ')'
+    (   '('  value_expr ( ',' expr ( ',' default)? )?  ')'  (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )?
+  |  '('  value_expr (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )? ( ',' expr ( ',' default)? )?  ')'
    )
-  'OVER'   (  window_name
-       |  '('  (  window_name? | query_partition_clause?  ) order_by_clause  )  ')'
+  'OVER'   (  name
+       |  '('  (  name? | query_partition_clause?  ) order_by_clause  )  ')'
   ;
 
 least
@@ -1940,11 +2176,11 @@ listagg
   : 'LISTAGG'  '('  ( 'ALL'  | 'DISTINCT'  )? measure_expr
   ( ',' 'delimiter')? listagg_overflow_clause?  ')'
   ( 'WITHIN'  'GROUP'  order_by_clause )?
-  ( 'OVER'   (  window_name |  '('   window_name?  query_partition_clause  ) ')'  )?
+  ( 'OVER'   (  name |  '('   name?  query_partition_clause  ) ')'  )?
   ;
 
 ln
-  : 'LN'  '(' n ')'
+  : 'LN'  '(' number ')'
   ;
 
 lnnvl
@@ -1952,11 +2188,11 @@ lnnvl
   ;
 
 localtimestamp
-  : 'LOCALTIMESTAMP'  (  '(' timestamp_precision ')'  )?
+  : 'LOCALTIMESTAMP'  (  '(' precision ')'  )?
   ;
 
 log
-  : 'LOG'  '(' n2',' n1 ')'
+  : 'LOG'  '('  number ','  number  ')'
   ;
 
 lower
@@ -1964,7 +2200,7 @@ lower
   ;
 
 lpad
-  : 'LPAD'  '(' expr1',' n ( ',' expr2 )? ')'
+  : 'LPAD'  '(' expr ',' number ( ',' expr )? ')'
   ;
 
 ltrim
@@ -1972,7 +2208,7 @@ ltrim
   ;
 
 make_ref
-  : 'MAKE_REF'  '('  (  table | view  ) ',' key ( ',' key )* ')'
+  : 'MAKE_REF'  '('  name ',' key ( ',' key )* ')'
   ;
 
 matchnum
@@ -1980,19 +2216,19 @@ matchnum
   ;
 
 max
-  : 'MAX'  '(' ( 'DISTINCT'  | 'ALL'  )? expr ')'  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+  : 'MAX'  '(' ( 'DISTINCT'  | 'ALL'  )? expr ')'  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 median
-  : 'MEDIAN'  '(' expr ')'  ( 'OVER'   (  window_name |  '('  window_name?  query_partition_clause  ) ')'  )?
+  : 'MEDIAN'  '(' expr ')'  ( 'OVER'   (  name |  '('  name?  query_partition_clause  ) ')'  )?
   ;
 
 min
-  : 'MIN'  '(' ( 'DISTINCT'  | 'ALL'  )? expr ')'  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+  : 'MIN'  '(' ( 'DISTINCT'  | 'ALL'  )? expr ')'  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 mod
-  : 'MOD'  '(' n2',' n1 ')'
+  : 'MOD'  '('  number ','  number  ')'
   ;
 
 months_between
@@ -2000,7 +2236,7 @@ months_between
   ;
 
 nanvl
-  : 'NANVL'  '(' n2',' n1 ')'
+  : 'NANVL'  '('  number ','  number  ')'
   ;
 
 nchr
@@ -2052,39 +2288,39 @@ nlssort
   ;
 
 nth_value
-  : 'NTH_VALUE'  '(' measure_expr',' n ')'
+  : 'NTH_VALUE'  '(' measure_expr',' number ')'
    ( 'FROM'   (  'FIRST'  | 'LAST'   ) )? (  (  'RESPECT'  | 'IGNORE'   ) 'NULLS'  )?
-   'OVER'   (  window_name | analytic_clause  )
+   'OVER'   (  name | analytic_clause  )
   ;
 
 ntile
-  : 'NTILE'  '(' expr ')'  'OVER'   (  window_name
-   |  (  window_name? | query_partition_clause?  ) order_by_clause
+  : 'NTILE'  '(' expr ')'  'OVER'   (  name
+   |  (  name? | query_partition_clause?  ) order_by_clause
    )
   ;
 
 nullif
-  : 'NULLIF'  '(' expr1',' expr2 ')'
+  : 'NULLIF'  '(' expr ',' expr ')'
   ;
 
 numtodsinterval
-  : 'NUMTODSINTERVAL'  '(' n',' 'interval_unit' ')'
+  : 'NUMTODSINTERVAL'  '('  number ',' 'interval_unit' ')'
   ;
 
 numtoyminterval
-  : 'NUMTOYMINTERVAL'  '(' n',' 'interval_unit' ')'
+  : 'NUMTOYMINTERVAL'  '('  number ',' 'interval_unit' ')'
   ;
 
 nvl
-  : 'NVL'  '(' expr1',' expr2 ')'
+  : 'NVL'  '(' expr ',' expr ')'
   ;
 
 nvl2
-  : NVL2 '(' expr1',' expr2',' expr3 ')'
+  : NVL2 '(' expr ',' expr ',' expr ')'
   ;
 
 ora_dm_partition_name
-  : 'ORA_DM_PARTITION_NAME'   '('  ( schema '.' )? model mining_attribute_clause  ')'
+  : 'ORA_DM_PARTITION_NAME'   '('  ( schema '.' )? name mining_attribute_clause  ')'
   ;
 
 ora_dst_affected
@@ -2132,27 +2368,27 @@ percent_rank_aggregate
 
 percent_rank_analytic
   : 'PERCENT_RANK'  '('   ')'
-   'OVER'   (  window_name
-   |  (  window_name? |  '(' query_partition_clause?  ) order_by_clause  ')'
+   'OVER'   (  name
+   |  (  name? |  '(' query_partition_clause?  ) order_by_clause  ')'
    )
   ;
 
 percentile_cont
   : 'PERCENTILE_CONT'  '(' expr ')'  'WITHIN'  'GROUP'
      '(' 'ORDER'  'BY'  expr ( 'DESC'  | 'ASC'  )? ')'
-   ( 'OVER'   (  window_name |  '('   window_name?  query_partition_clause  ')'   )
+   ( 'OVER'   (  name |  '('   name?  query_partition_clause  ')'   )
    )?
   ;
 
 percentile_disc
   : 'PERCENTILE_DISC'  '(' expr ')'  'WITHIN'  'GROUP'
      '(' 'ORDER'  'BY'  expr ( 'DESC'  | 'ASC'  )? ')'
-   ( 'OVER'   (  window_name |  '('  window_name?  query_partition_clause ')'   )
+   ( 'OVER'   (  name |  '('  name?  query_partition_clause ')'   )
    )?
   ;
 
 power
-  : 'POWER'  '(' n2',' n1 ')'
+  : 'POWER'  '('  number ','  number  ')'
   ;
 
 powermultiset
@@ -2160,7 +2396,7 @@ powermultiset
   ;
 
 powermultiset_by_cardinality
-  : 'POWERMULTISET_BY_CARDINALITY'  '(' expr',' cardinality ')'
+  : 'POWERMULTISET_BY_CARDINALITY'  '(' expr ',' cardinality ')'
   ;
 
 prediction_aggregate
@@ -2170,7 +2406,7 @@ prediction_aggregate
 
 prediction_analytic
   : 'PREDICTION'   '('   '('  'OF'  'ANOMALY'  | 'FOR'  expr  ')'   cost_matrix_clause?  mining_attribute_clause  ')'
-   'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+   'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 prediction_bounds
@@ -2185,7 +2421,7 @@ prediction_cost_aggregate
 prediction_cost_analytic
   : 'PREDICTION_COST'   '('   '('  'OF'  'ANOMALY'  | 'FOR'  expr  ')'  ( ',' class )?
    cost_matrix_clause mining_attribute_clause  ')'
-   'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+   'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 prediction_details_aggregate
@@ -2197,7 +2433,7 @@ prediction_details_aggregate
 prediction_details_analytic
   : 'PREDICTION_DETAILS'   '('   '('  'OF'  'ANOMALY'  | 'FOR'  expr  ')'  ( ',' class_value ( ',' top'N'  )? )?
    ( 'DESC'  | 'ASC'  | 'ABS'  )? mining_attribute_clause  ')'
-   'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+   'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 prediction_probability_aggregate
@@ -2205,9 +2441,9 @@ prediction_probability_aggregate
   ;
 
 prediction_probability_analytic
-  : 'PREDICTION_PROBABILITY'   '('   '('  'OF'  'ANOMALY'  | 'FOR'  expr  ')'  ( ',' class )?
+  : 'PREDICTION_PROBABILITY'   '('   ( 'OF'  'ANOMALY'  | 'FOR'  expr )  ( ',' class )?
    mining_attribute_clause  ')'
-   'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+   'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 prediction_set_aggregate
@@ -2218,15 +2454,15 @@ prediction_set_aggregate
 prediction_set_analytic
   : 'PREDICTION_SET'   '('   '('  'OF'  'ANOMALY'  | 'FOR'  expr  ')'  ( ',' best'N'  ( ',' cutoff )? )?
     cost_matrix_clause?  mining_attribute_clause  ')'
-   'OVER'   (  window_name |  '('  window_name?  mining_analytic_clause ')'   )
+   'OVER'   (  name |  '('  name?  mining_analytic_clause ')'   )
   ;
 
 presentnnv
-  : 'PRESENTNNV'  '(' cell_reference',' expr1',' expr2 ')'
+  : 'PRESENTNNV'  '(' cell_reference',' expr ',' expr ')'
   ;
 
 presentv
-  : 'PRESENTV'  '(' cell_reference',' expr1',' expr2 ')'
+  : 'PRESENTV'  '(' cell_reference',' expr ',' expr ')'
   ;
 
 previous
@@ -2246,14 +2482,14 @@ rank_aggregate
 
 rank_analytic
   : 'RANK'  '('   ')'
-   'OVER'   (  window_name
-   |  (   '(' window_name? | query_partition_clause? ')'   ) order_by_clause
+   'OVER'   (  name
+   |  (   '(' name? | query_partition_clause? ')'   ) order_by_clause
    )
   ;
 
 ratio_to_report
   : 'RATIO_TO_REPORT'  '(' expr ')'
-   'OVER'   (  window_name |  '('  window_name?  query_partition_clause ')'   )
+   'OVER'   (  name |  '('  name?  query_partition_clause ')'   )
   ;
 
 rawtohex
@@ -2277,15 +2513,15 @@ reftohex
   ;
 
 regexp_count
-  : 'REGEXP_COUNT'   '(' source_char',' pattern ( ',' position ( ',' match_param)? )? ')'
+  : 'REGEXP_COUNT'   '(' string ',' string ( ',' position ( ',' string )? )? ')'
   ;
 
 regexp_instr
-  : 'REGEXP_INSTR'   '('  source_char',' pattern
+  : 'REGEXP_INSTR'   '('  string ',' string
    ( ',' position
    ( ',' occurrence
    ( ',' return_opt
-   ( ',' match_param
+   ( ',' string 
    ( ',' subexpr )?
    )?
    )?
@@ -2295,11 +2531,11 @@ regexp_instr
   ;
 
 regexp_replace
-  : 'REGEXP_REPLACE'   '('  source_char',' pattern
-   ( ',' replace_string
+  : 'REGEXP_REPLACE'   '('  string ',' string
+   ( ',' string
    ( ',' position
    ( ',' occurrence
-   ( ',' match_param )?
+   ( ',' string  )?
    )?
    )?
    )?
@@ -2307,10 +2543,10 @@ regexp_replace
   ;
 
 regexp_substr
-  : 'REGEXP_SUBSTR'   '('  source_char',' pattern
+  : 'REGEXP_SUBSTR'   '('  string ',' string
    ( ',' position
    ( ',' occurrence
-   ( ',' match_param
+   ( ',' string 
    ( ',' subexpr )?
    )?
    )?
@@ -2329,12 +2565,12 @@ regr_functions
    | 'REGR_SYY'
    | 'REGR_SXY'
     )
-   '(' expr1 ',' expr2 ')'
-  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+   '(' expr ',' expr ')'
+  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 remainder
-  : 'REMAINDER'  '(' n2',' n1 ')'
+  : 'REMAINDER'  '('  number ','  number  ')'
   ;
 
 replace
@@ -2352,16 +2588,16 @@ round_interval
   ;
 
 round_number
-  : 'ROUND'  '(' n ( ',' integer )? ')'
+  : 'ROUND'  '(' number ( ',' integer )? ')'
   ;
 
 round_ties_to_even
-  : 'ROUND_TIES_TO_EVEN'   '('  n ( ',' integer )?  ')'
+  : 'ROUND_TIES_TO_EVEN'   '('  number ( ',' integer )?  ')'
   ;
 
 row_number
   : 'ROW_NUMBER'  '('   ')'
-   'OVER'   '('  (  window_name |  window_name?  query_partition_clause  ) ')'
+   'OVER'   '('  (  name |  name?  query_partition_clause  ) ')'
   ;
 
 rowidtochar
@@ -2373,7 +2609,7 @@ rowidtonchar
   ;
 
 rpad
-  : 'RPAD'  '(' expr1 ',' n ( ',' expr2 )? ')'
+  : 'RPAD'  '(' expr ',' number ( ',' expr )? ')'
   ;
 
 rtrim
@@ -2393,15 +2629,15 @@ set
   ;
 
 sign
-  : 'SIGN'  '(' n ')'
+  : 'SIGN'  '(' number ')'
   ;
 
 sin
-  : 'SIN'  '(' n ')'
+  : 'SIN'  '(' number ')'
   ;
 
 sinh
-  : 'SINH'  '(' n ')'
+  : 'SINH'  '(' number ')'
   ;
 
 skewness_pop
@@ -2417,7 +2653,7 @@ soundex
   ;
 
 sqrt
-  : 'SQRT'  '(' n ')'
+  : 'SQRT'  '(' number ')'
   ;
 
 standard_hash
@@ -2425,7 +2661,7 @@ standard_hash
   ;
 
 stats_binomial_test
-  : 'STATS_BINOMIAL_TEST'  '(' expr1',' expr2',' p
+  : 'STATS_BINOMIAL_TEST'  '(' expr ',' expr ',' p
    ( ','  (  'TWO_SIDED_PROB'
     | 'EXACT_PROB'
     | 'ONE_SIDED_PROB_OR_MORE'
@@ -2436,7 +2672,7 @@ stats_binomial_test
   ;
 
 stats_crosstab
-  : 'STATS_CROSSTAB'  '(' expr1',' expr2
+  : 'STATS_CROSSTAB'  '(' expr ',' expr
    ( ','  (  'CHISQ_OBS'
     | 'CHISQ_SIG'
     | 'CHISQ_DF'
@@ -2450,12 +2686,12 @@ stats_crosstab
   ;
 
 stats_f_test
-  : 'STATS_F_TEST'  '(' expr1',' expr2
+  : 'STATS_F_TEST'  '(' expr ',' expr
    ( ','  (   (  'STATISTIC'
     | 'DF_NUM'
     | 'DF_DEN'
     | 'ONE_SIDED_SIG'
-     ) ',' expr3
+     ) ',' expr
    | 'TWO_SIDED_SIG'
      )
    )?
@@ -2463,7 +2699,7 @@ stats_f_test
   ;
 
 stats_ks_test
-  : 'STATS_KS_TEST'  '(' expr1',' expr2
+  : 'STATS_KS_TEST'  '(' expr ',' expr
    ( ','  (  'STATISTIC'  | 'SIG'   ) )?
     ')'
   ;
@@ -2473,10 +2709,10 @@ stats_mode
   ;
 
 stats_mw_test
-  : 'STATS_MW_TEST'  '(' expr1',' expr2
+  : 'STATS_MW_TEST'  '(' expr ',' expr
    ( ','  (  'STATISTIC'
     | 'U_STATISTIC'
-    | 'ONE_SIDED_SIG'  ',' expr3
+    | 'ONE_SIDED_SIG'  ',' expr
    | 'TWO_SIDED_SIG'
      )
    )?
@@ -2484,7 +2720,7 @@ stats_mw_test
   ;
 
 stats_one_way_anova
-  : 'STATS_ONE_WAY_ANOVA'  '(' expr1',' expr2
+  : 'STATS_ONE_WAY_ANOVA'  '(' expr ',' expr
    ( ','  (  'SUM_SQUARES_BETWEEN'
     | 'SUM_SQUARES_WITHIN'
     | 'DF_BETWEEN'
@@ -2500,19 +2736,19 @@ stats_one_way_anova
 
 stats_t_test_functions
     : (
-   'STATS_T_TEST_ONE'   '('  expr1 ( ',' expr2 )?
+   'STATS_T_TEST_ONE'   '('  expr ( ',' expr )?
   |
     (   (  'STATS_T_TEST_PAIRED'
     | 'STATS_T_TEST_INDEP'
     | 'STATS_T_TEST_INDEPU'
-     )  '('  expr1',' expr2
+     )  '('  expr ',' expr
     )
    )
-  ( ','  (   (  'STATISTIC'  | 'ONE_SIDED_SIG'   ) ',' expr3 | 'TWO_SIDED_SIG'  | 'DF'   ) )?  ')'
+  ( ','  (   (  'STATISTIC'  | 'ONE_SIDED_SIG'   ) ',' expr | 'TWO_SIDED_SIG'  | 'DF'   ) )?  ')'
   ;
 
 stats_wsr_test
-  : 'STATS_WSR_TEST'  '(' expr1',' expr2
+  : 'STATS_WSR_TEST'  '(' expr ',' expr
    ( ','  (  'STATISTIC'
     | 'ONE_SIDED_SIG'
     | 'TWO_SIDED_SIG'
@@ -2523,32 +2759,32 @@ stats_wsr_test
 
 stddev
   : 'STDDEV'  '(' ( 'DISTINCT'  | 'ALL'  )? expr ')'
-   ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+   ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 stddev_pop
   : 'STDDEV_POP'  '(' expr ')'
-   ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+   ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 stddev_samp
   : 'STDDEV_SAMP'  '(' expr ')'
-   ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+   ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 substr
     : (  'SUBSTR'
    | 'SUBSTRB'
    | 'SUBSTRC'
-   | SUBSTR2
-  | SUBSTR4
+   | 'SUBSTR2'
+  | 'SUBSTR4'
    )
-   '(' char',' position ( ',' substring_length )? ')'
+   '(' char',' position ( ',' integer )? ')'
   ;
 
 sum
   : 'SUM'  '(' ( 'DISTINCT'  | 'ALL'  )? expr ')'
-   ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+   ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 sys_connect_by_path
@@ -2556,7 +2792,7 @@ sys_connect_by_path
   ;
 
 sys_context
-  : 'SYS_CONTEXT'  '(' 'namespace'',' 'parameter' ( ',' length )? ')'
+  : 'SYS_CONTEXT'  '(' string ',' string ( ',' length )? ')'
   ;
 
 sys_dburigen
@@ -2578,7 +2814,7 @@ sys_guid
   ;
 
 sys_op_zone_id
-  : 'SYS_OP_ZONE_ID'  '('  ( ( schema '.' )? table '.' | t_alias. )? rowid ( ',' scale )?  ')'
+  : 'SYS_OP_ZONE_ID'  '('  ( ( schema '.' )? name '.' | t_alias '.' )? rowid ( ',' scale )?  ')'
   ;
 
 sys_typeid
@@ -2602,11 +2838,11 @@ systimestamp
    ;
 
 tan
-  : 'TAN'  '(' n ')'
+  : 'TAN'  '(' number ')'
   ;
 
 tanh
-  : 'TANH'  '(' n ')'
+  : 'TANH'  '(' number ')'
   ;
 
 timestamp_to_scn
@@ -2622,7 +2858,7 @@ to_approx_count_distinct
   ;
 
 to_approx_percentile
-  : 'TO_APPROX_PERCENTILE'  '(' detail',' expr',' 'datatype'
+  : 'TO_APPROX_PERCENTILE'  '(' detail',' expr ',' 'datatype'
    ( ','  (  'DESC' | 'ASC' | 'ERROR_RATE' | 'CONFIDENCE'  ) )? ')'
   ;
 
@@ -2636,8 +2872,11 @@ to_binary_float
    ( ',' fmt ( ',' 'nlsparam' )? )? ')'
   ;
 
+fmt : string | 'NULL' ;
+return_value : expr ;
+
 to_blob_bfile
-  : 'TO_BLOB'  '('  bfile ( ',' mime_type)?  ')'
+  : 'TO_BLOB'  '('  string ( ',' string )?  ')'
   ;
 
 to_blob_raw
@@ -2661,7 +2900,7 @@ to_char_datetime
   ;
 
 to_char_number
-  : 'TO_CHAR'  '(' n ( ',' fmt ( ',' 'nlsparam' )? )? ')'
+  : 'TO_CHAR'  '(' number ( ',' fmt ( ',' 'nlsparam' )? )? ')'
   ;
 
 to_clob_bfile_blob
@@ -2701,7 +2940,7 @@ to_nchar_datetime
   ;
 
 to_nchar_number
-  : 'TO_NCHAR'  '(' n ( ',' fmt ( ',' 'nlsparam' )? )? ')'
+  : 'TO_NCHAR'  '(' number ( ',' fmt ( ',' 'nlsparam' )? )? ')'
   ;
 
 to_nclob
@@ -2737,9 +2976,9 @@ to_vector
 
 to_yminterval
   : 'TO_YMINTERVAL'
-     '('  '  (  ( '+' | '-')? years - months
+     '('    (  ( '+' | '-')? years '-' months
    | ym_iso_format
-    ) '
+    )
    ( 'DEFAULT'  return_value 'ON'  'CONVERSION'  'ERROR'  )?
     ')'
   ;
@@ -2755,13 +2994,13 @@ translate_using
   ;
 
 treat
-  : 'TREAT'  '(' expr 'AS'   '('  'REF'?   ( schema '.' )? type ')'  | 'JSON'   ')'
+  : 'TREAT'  ( expr 'AS'   '('  'REF'?   ( schema '.' )? type ')'  | 'JSON' )
   ;
 
 trim
   : 'TRIM'  '(' (  (   (  'LEADING'  | 'TRAILING'  | 'BOTH'   )
-    trim_character?
-   | trim_character
+    string?
+   | string
     )
    'FROM'
     )?
@@ -2778,12 +3017,14 @@ trunc_interval
   ;
 
 trunc_number
-  : 'TRUNC'  '(' n1 ( ',' n2 )?  ')'
+  : 'TRUNC'  '('  number  ( ','  number  )?  ')'
   ;
 
 tz_offset
-  : 'TZ_OFFSET'  '('  (  'time_zone_name'
-   | ' (  '+' | '-'  ) hh ':' mi'
+  : 'TZ_OFFSET'
+    '('
+      (  'time_zone_name'
+   |  (  '+' | '-'  ) integer ':' integer
    | 'SESSIONTIMEZONE'
     | 'DBTIMEZONE'
      )
@@ -2835,16 +3076,16 @@ value
   ;
 
 var_pop
-  : 'VAR_POP'  '(' expr ')'  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+  : 'VAR_POP'  '(' expr ')'  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 var_samp
-  : 'VAR_SAMP'  '(' expr ')'  ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+  : 'VAR_SAMP'  '(' expr ')'  ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 variance
   : 'VARIANCE'  '(' ( 'DISTINCT'  | 'ALL'  )? expr ')'
-   ( 'OVER'   (  window_name |  '(' analytic_clause ')'   ) )?
+   ( 'OVER'   (  name |  '(' analytic_clause ')'   ) )?
   ;
 
 vector
@@ -2856,7 +3097,7 @@ vector_chunks
   ;
 
 vector_distance
-  : 'VECTOR_DISTANCE'   '('  expr1 ',' expr2 ( ',' metric )?  ')'
+  : 'VECTOR_DISTANCE'   '('  expr ',' expr ( ',' metric )?  ')'
   ;
 
 vector_dims
@@ -2889,7 +3130,7 @@ vsize
 
 width_bucket
   : 'WIDTH_BUCKET'
-     '(' expr',' min_value',' max_value',' num_buckets ')'
+     '(' expr ',' min_value',' max_value',' num_buckets ')'
   ;
 
 xmlagg
@@ -2926,7 +3167,7 @@ xmldiff
 
 xmlelement
   : 'XMLELEMENT'   '('  ( 'ENTITYESCAPING'  | 'NOENTITYESCAPING'  )?
-    (   '('   'NAME'?   identifier  ')'  |  '('  'EVALNAME'  value_expr  ')'   )
+    (   '('   'NAME'?   name  ')'  |  '('  'EVALNAME'  value_expr  ')'   )
    ( ',' XML_attributes_clause )?
    ( ',' value_expr (  'AS'?   c_alias )? )*
     ')'
@@ -2960,7 +3201,7 @@ xmlpatch
 
 xmlpi
   : 'XMLPI'
-     '('   (   '('   'NAME'?   identifier  ')'  |  '('  'EVALNAME'  value_expr  ')'   )
+     '('   (   '('   'NAME'?   name  ')'  |  '('  'EVALNAME'  value_expr  ')'   )
    ( ',' value_expr )?
     ')'
   ;
@@ -3005,7 +3246,7 @@ xmltransform
 
 
 between_condition
-  : expr1  'NOT'?   'BETWEEN'  expr2 'AND'  expr3
+  : expr  'NOT'?   'BETWEEN'  expr 'AND'  expr
   ;
 
 compound_conditions
@@ -3030,11 +3271,11 @@ floating_point_conditions
 
 group_comparison_conditions
     : (  expr
-    (  '=' |  '=' |  '=' | <> | > | < |  '=' |  '='  )
+    (  '=' |  '=' |  '=' | '<>' | '>' | '<' |  '=' |  '='  )
     (  'ANY'  | 'SOME'  | 'ALL'   )
     '('  (  expression_list | subquery  ) ')'
   |  '('  expr ( ',' expr )*  ')'
-    (  '=' |  '=' |  '=' | <>  )
+    (  '=' |  '=' |  '=' | '<>'  )
     (  'ANY'  | 'SOME'  | 'ALL'   )
     '('  (  expression_list
    ( ',' expression_list )*
@@ -3075,8 +3316,8 @@ is_json_condition
 
 is_of_type_condition
   : expr 'IS'   'NOT'?   'OF'   'TYPE'? 
-    '('  'ONLY'?   ( schema '.' )? type
-   ( ','  'ONLY'?   ( schema '.' )? type )*
+    '('  'ONLY'?   ( schema '.' )? name
+   ( ','  'ONLY'?   ( schema '.' )? name )*
     ')'
   ;
 
@@ -3100,8 +3341,8 @@ json_textcontains_condition
   ;
 
 like_condition
-  : char1  'NOT'?    (  'LIKE'  | 'LIKEC'  | LIKE2 | LIKE4  )
-   char2 ( 'ESCAPE'  esc_char )?
+  : string  'NOT'?    (  'LIKE'  | 'LIKEC'  | LIKE2 | LIKE4  )
+   string ( 'ESCAPE'  string )?
   ;
 
 logical_conditions
@@ -3117,17 +3358,17 @@ null_conditions
    ;
 
 regexp_like_condition
-  : 'REGEXP_LIKE'  '(' source_char',' pattern
-   ( ',' match_param )?
+  : 'REGEXP_LIKE'  '(' string ',' string
+   ( ',' string  )?
     ')'
   ;
 
 simple_comparison_conditions
     : (  expr
-    (  '=' |  '=' |  '=' | <> | > | < |  '=' |  '='  )
+    (  '=' |  '=' |  '=' | '<>' | '>' | '<' |  '=' |  '='  )
    expr
   |  '(' expr ( ',' expr )* ')'
-    (  '=' |  '=' |  '=' | <>  )
+    (  '=' |  '=' |  '=' | '<>'  )
     '('  expression_list | subquery  ')'
    )
   ;
@@ -3146,14 +3387,13 @@ under_path_condition
 
 
 calculated_measure_expressions
-    : (  av_meas_expression
+    :   av_meas_expression
   | av_simple_expression
   | single_row_function_expression
   | case_expression
   | compound_expression
   | datetime_expression
   | interval_expression
-   )
   ;
 
 case_expressions
@@ -3167,7 +3407,7 @@ case_expressions
 compound_expressions
     : (   '(' expr ')'
   |  (  '+' | '-' | 'PRIOR'   ) expr
-  | expr  (  * | / | '+' | '-' | ||  ) expr
+  | expr  (  '*' | '/' | '+' | '-' | '||'  ) expr
   | expr 'COLLATE'  collation_name
    )
   ;
@@ -3179,7 +3419,7 @@ cursor_expressions
 datetime_expressions
   : expr 'AT'
      (  'LOCAL'
-    | 'TIME'  'ZONE'   (  ' ( '+' | '-' )? hh ':' mi
+    | 'TIME'  'ZONE'   (   ( '+' | '-' )? integer ':' integer
    | 'DBTIMEZONE'
     | 'time_zone_name'
    | expr
@@ -3188,16 +3428,22 @@ datetime_expressions
   ;
 
 interval_expressions
-    : '('  expr1 - expr2  ')'
-    (  'DAY'  (  '(' leading_field_precision ')'  )? 'TO'
-    'SECOND'  (  '(' fractional_second_precision ')'  )?
-   | 'YEAR'  (  '(' leading_field_precision ')'  )? 'TO'
-    'MONTH'
-     )
+  : '('  expr '-' expr  ')'
+  (  'DAY'  (  '(' precision ')'  )? 'TO' 'SECOND'  (  '(' precision ')'  )?
+  | 'YEAR'  (  '(' precision ')'  )? 'TO' 'MONTH'
+  )
   ;
 
 json_object_access_expressions
-  : table_alias.JSON_column ( .JSON_object_key array_step* )*
+  : name '.' name ( '.' name array_step* )*
+  ;
+
+array_step
+  : '[' ( integerTO ( ',' integerTO )* | '*' )? ']'
+  ;
+
+integerTO
+  : integer ( 'TO' integer )?
   ;
 
 model_expressions
@@ -3211,21 +3457,25 @@ model_expressions
    )
   ;
 
+condition : expr ;
+
 object_access_expressions
-    : (  table_alias.column.
-  | object_table_alias.
-  |  '(' expr ')' .
+    : (  name '.' column '.'
+  | name '.'
+  |  '(' expr ')' '.'
    )
-   (  attribute ( .attribute )*
-   ( .method  '(' ( argument ( ',' argument )* )? ')'  )?
+   (  attribute ( '.' attribute )*
+   ( '.' method  '(' ( argument ( ',' argument )* )? ')'  )?
   | method  '(' ( argument ( ',' argument )* )? ')'
    )
   ;
 
+method : name ;
+
 placeholder_expressions
-  : ':' host_variable
+  : ':' name
    (  'INDICATOR'? 
-   ':' indicator_variable
+   ':' name
    )?
   ;
 
@@ -3234,20 +3484,20 @@ scalar_subquery_expressions
   ;
 
 simple_expressions
-    : (  ( query_name.
-   | ( schema '.')?  (  table '.' | view '.' | materialized view '.'  )
+    :   ( name '.'
+   | ( schema '.')?  name '.'
    | t_alias.
    )?  (  column | 'ROWID'   )
   | 'ROWNUM'
    | string
   | number
-  | sequence.  (  'CURRVAL'  | 'NEXTVAL'   )
+  | sequence '.'  (  'CURRVAL'  | 'NEXTVAL'   )
   | 'NULL'
-    )
+
   ;
 
 type_constructor_expressions
-    : 'NEW'?   ( schema '.' )? type_name
+    : 'NEW'?   ( schema '.' )? name
     '(' ( expr ( ',' expr )* )? ')'
   ;
 
@@ -3255,14 +3505,16 @@ type_constructor_expressions
 component_actions
   : 'ACTIONS'  'COMPONENT'  '='     (  'DATAPUMP'  | 'DIRECT_LOAD'  | 'OLS'  | 'XS'   ) component_action ( ',' component_action )*
    |
-   'DV'  component_action 'ON'  object_name ( ',' component_action 'ON'  object_name )*
-   | 'SQL_FIREWALL'   (  'SQL'  'VIOLATION'  | 'CONTEXT'  'VIOLATION'  | 'ALL'   ) 'ON'  user_name
-   ( ','  (  'SQL'  'VIOLATION'  | 'CONTEXT'  'VIOLATION'  | 'ALL'   ) 'ON'  user_name )*
+   'DV'  component_action 'ON'  name ( ',' component_action 'ON'  name )*
+   | 'SQL_FIREWALL'   (  'SQL'  'VIOLATION'  | 'CONTEXT'  'VIOLATION'  | 'ALL'   ) 'ON'  name
+   ( ','  (  'SQL'  'VIOLATION'  | 'CONTEXT'  'VIOLATION'  | 'ALL'   ) 'ON'  name )*
    | 'PROTOCOL'   (  'HTTP'  | 'FTP'  | 'AUTHENTICATION'   )
   ;
 
+component_action : string ;
+
 composite_directory_based_partitions
-  : 'PARTITION'  'BY'  'DIRECTORY'   '('   '(' column_name ')' ( ',' column_name )? ')'
+  : 'PARTITION'  'BY'  'DIRECTORY'   '('   '(' name ')' ( ',' name )? ')'
     (  subpartition_by_range
    | subpartition_by_list
    | subpartition_by_hash
@@ -3270,8 +3522,19 @@ composite_directory_based_partitions
     '('   '('  directory_partition_desc  ')' ( ',' directory_partition_desc )?  ')'
   ;
 
+directory_partition_desc
+  : 'PARTITION' name?
+table_partition_description
+  ( '(' (range_subpartition_desc ( ',' range_subpartition_desc )*
+      | list_subpartition_desc ( ',' list_subpartition_desc )*
+      | individual_hash_subparts ( ',' individual_hash_subparts )*)
+    ')'
+    | hash_subparts_by_quantity
+  )
+  ;
+
 composite_hash_partitions
-  : 'PARTITION'  'BY'  'HASH'   '(' column ( ',' column )* ')'
+  : 'PARTITION'  'BY'  'HASH'   '(' name ( ',' name )* ')'
     (  subpartition_by_range
    | subpartition_by_list
    | subpartition_by_hash
@@ -3283,7 +3546,7 @@ composite_hash_partitions
 
 composite_list_partitions
   : 'PARTITION'  'BY'  'LIST'   '('  column ( ',' column)*  ')'
-  ( 'AUTOMATIC'  ( 'STORE'  'IN'   '('  tablespace ( ',' tablespace )*  ')'  )? )?
+  ( 'AUTOMATIC'  ( 'STORE'  'IN'   '('  name ( ',' name )*  ')'  )? )?
     (  subpartition_by_range
    | subpartition_by_list
    | subpartition_by_hash
@@ -3293,17 +3556,17 @@ composite_list_partitions
 
 composite_range_partitions
   : 'PARTITION'  'BY'  'RANGE'   '('  column ( ',' column)*  ')'
-   ( 'INTERVAL'   '('  expr  ')'  ( 'STORE'  'IN'   '('  tablespace ( ',' tablespace)*  ')'  )? )?
+   ( 'INTERVAL'   '('  expr  ')'  ( 'STORE'  'IN'   '('  name ( ',' name)*  ')'  )? )?
     (  subpartition_by_range
    | subpartition_by_list
    | subpartition_by_hash
     )
    '('  range_partition_desc ( ',' range_partition_desc)*  ')'
-  ( 'DIRECTORY'  'TABLESPACE'  tablespace_name )?
+  ( 'DIRECTORY'  'TABLESPACE'  name )?
   ;
 
 condition_clause
-    : (  tracking_statistics_clause |  '('  'ON'  PLSQL_function_name  ')'   )
+    : (  tracking_statistics_clause |  '('  'ON'  PLSQL_name  ')'   )
   ;
 
 conditional_insert_clause
@@ -3329,13 +3592,20 @@ conditional_insert_clause
   )?
   ;
 
+error_logging_clause
+  : 'LOG' 'ERRORS'
+( 'INTO' ( schema '.' ) name )?
+( '(' simple_expression' )' )?
+( 'REJECT' 'LIMIT' ( integer | 'UNLIMITED' ) )?
+  ;
+
 consistent_hash_partitions
-  : 'PARTITION'  'BY'  'CONSISTENT'  'HASH'   '(' column ( ',' column )* ')'
-   ( 'PARTITIONS'  'AUTO'  )? 'TABLESPACE'  'SET'  tablespace_set
+  : 'PARTITION'  'BY'  'CONSISTENT'  'HASH'   '(' name ( ',' name )* ')'
+   ( 'PARTITIONS'  'AUTO'  )? 'TABLESPACE'  'SET'  name
   ;
 
 consistent_hash_with_subpartitions
-  : 'PARTITION'  'BY'  'CONSISTENT'  'HASH'   '(' column ( ',' column )* ')'
+  : 'PARTITION'  'BY'  'CONSISTENT'  'HASH'   '(' name ( ',' name )* ')'
     (  subpartition_by_range
    | subpartition_by_list
    | subpartition_by_hash
@@ -3357,15 +3627,15 @@ constraint_clauses
     )
   | 'MODIFY'   (  'CONSTRAINT'  constraint_name
    | 'PRIMARY'  'KEY'
-    | 'UNIQUE'   '(' column ( ',' column )* ')'
+    | 'UNIQUE'   '(' name ( ',' name )* ')'
     ) constraint_state  'CASCADE'?    precheck_state?
-  | 'RENAME'  'CONSTRAINT'  old_name 'TO'  new_name
+  | 'RENAME'  'CONSTRAINT'  name 'TO'  name
   | ( drop_constraint_clause )+
    )
   ;
 
 constraint_state
-  : ( ( 'NOT') ? 'DEFERRABLE'  ( 'INITIALLY'   ( 'IMMEDIATE'  | 'DEFERRED'  ) )? )?
+  : ( 'NOT'? 'DEFERRABLE'  ( 'INITIALLY'   ( 'IMMEDIATE'  | 'DEFERRED'  ) )?
    | 'INITIALLY'   (  'IMMEDIATE'  | 'DEFERRED'   )   'NOT'?    'DEFERRABLE'? 
   )?
   ( 'RELY'  | 'NORELY'  )?
@@ -3383,7 +3653,7 @@ container_data_clause
   |
   'REMOVE'  'CONTAINER_DATA'  '='  '('  container_name ( ',' container_name )*  ')'
    )
-  ( 'FOR'  ( schema '.' )? container_data_object )?
+  ( 'FOR'  ( schema '.' )? name )?
   ;
 
 container_map_clause
@@ -3391,7 +3661,7 @@ container_map_clause
   ;
 
 containers_clause
-  : 'CONTAINERS'  '('  ( schema '.')?  (  table | view  )   ')'
+  : 'CONTAINERS'  '('  ( schema '.')?  name   ')'
   ;
 
 context_clause
@@ -3441,7 +3711,7 @@ create_datafile_clause
   : 'CREATE'  'DATAFILE'
      (  'filename' | filenumber  )
    ( ',' 'filename' | filenumber )*
-   }
+
    ( 'AS'   (  file_specification
    ( ',' file_specification )*
    | 'NEW'
@@ -3471,8 +3741,8 @@ create_flexible_domain
    'CHOOSE'  'DOMAIN'  'USING'   '('  domain_discriminant_column  '(' datatype ')' ( ',' datatype)*  ')'
   'FROM'
      (  'DECODE'   '(' expr ',' search_expr ',' result_expr ( ',' search_expr ',' '('  result_expr  ')' ( ',' result_expr)*)*  ')'
-   | 'CASE'   (  expr  ( 'WHEN'  comparison_expr 'THEN'  return_expr  )+
-   |  (  'WHEN'  condition 'THEN'  return_expr )+  )
+   | 'CASE'   (  expr  ( 'WHEN'  expr 'THEN'  expr  )+
+   |  (  'WHEN'  condition 'THEN'  expr )+  )
    ( 'ELSE'  else_expr )?
    'END'   )
   ;
@@ -3511,7 +3781,7 @@ create_mv_refresh
    | 'WITH'   (  'PRIMARY'  'KEY'  | 'ROWID'   )
    | 'USING'
     ( 'DEFAULT'  ( 'MASTER'  | 'LOCAL'  )? 'ROLLBACK'  'SEGMENT'
-    | ( 'MASTER'  | 'LOCAL'  )? 'ROLLBACK'  'SEGMENT'  rollback_segment
+    | ( 'MASTER'  | 'LOCAL'  )? 'ROLLBACK'  'SEGMENT'  name
    )+
    | 'USING'
      (  'ENFORCED'  | 'TRUSTED'   )  'CONSTRAINTS'
@@ -3521,7 +3791,7 @@ create_mv_refresh
   ;
 
 create_pdb_clone
-    : (   (  'FROM'   (  src_pdb_name (  '@'  dblink )?  )  |  (  NON$'CDB'   '@'  dblink  )   )
+    : (   (  'FROM'   (  src_pdb_name (  '@'  dblink )?  )  |  (  'NON$CDB'   '@'  dblink  )   )
   |
     (  'AS'  'PROXY'  'FROM'  src_pdb_name '@'  dblink  )
    )
@@ -3588,7 +3858,7 @@ create_pdb_from_xml
 
 create_zonemap_as_subquery
   : 'CREATE'  'MATERIALIZED'  'ZONEMAP'  ( 'IF'  'NOT'  'EXISTS'  )?
-   ( schema '.' )? zonemap_name
+   ( schema '.' )? name
     zonemap_attributes?
     zonemap_refresh_clause?
    (  (  'ENABLE'  | 'DISABLE'   )  'PRUNING'  )?
@@ -3597,11 +3867,11 @@ create_zonemap_as_subquery
 
 create_zonemap_on_table
   : 'CREATE'  'MATERIALIZED'  'ZONEMAP'  ( 'IF'  'NOT'  'EXISTS'  )?
-   ( schema '.' )? zonemap_name
+   ( schema '.' )? name
     zonemap_attributes?
     zonemap_refresh_clause?
    (  (  'ENABLE'  | 'DISABLE'   )  'PRUNING'  )?
-   'ON'  ( schema '.' )?  (  table | materialized_view  )   '('  column ( ',' column)*  ')'
+   'ON'  ( schema '.' )?  name   '('  name ( ',' name )*  ')'
   ;
 
 cross_outer_apply_clause
@@ -3688,9 +3958,30 @@ deallocate_unused_clause
   : 'DEALLOCATE'  'UNUSED'  ( 'KEEP'  size_clause )?
   ;
 
+allocate_extent_clause
+  : 'ALLOCATE' 'EXTENT'
+  ( '(' ( SIZE size_clause
+      | DATAFILE string
+      | INSTANCE integer
+      )+
+    ')'
+  )?
+  ;
+
 default_aggregate_clause
   : 'DEFAULT'  'AGGREGATE'  'BY'  aggr_function
   ;
+
+cache_clause
+  : 'CACHE' cache_specification ( ',' cache_specification )* ;
+
+cache_specification
+  : 'MEASURE' 'GROUP'
+  ( 'ALL'
+  | '(' name ( ',' name )* ')' levels_clause*
+  )
+  ;
+
 
 default_clause
   : 'DEFAULT'  ( 'ON'  'NULL'  ( 'FOR'   '('  'INSERT'   (  'ONLY'  | 'AND'  'UPDATE'   )   ')'  )? )? default_expression
@@ -3715,10 +4006,10 @@ default_selectivity_clause
   ;
 
 default_settings_clauses
-    : (  'DEFAULT'  'EDITION'  '=' edition_name
+    : (  'DEFAULT'  'EDITION'  '=' name
   | 'SET'  'DEFAULT'   (  'BIGFILE'  | 'SMALLFILE'   )  'TABLESPACE'
-   | 'DEFAULT'  'TABLESPACE'  tablespace
-  | 'DEFAULT'   'LOCAL'?   'TEMPORARY'  'TABLESPACE'   (  tablespace | tablespace_group_name  )
+   | 'DEFAULT'  'TABLESPACE'  name
+  | 'DEFAULT'   'LOCAL'?   'TEMPORARY'  'TABLESPACE'   (  name | tablespace_group_name  )
   | 'RENAME'  'GLOBAL_NAME'  'TO'  database'.' domain ( '.' domain )*
   | 'ENABLE'  'BLOCK'  'CHANGE'  'TRACKING'  ( 'USING'  'FILE'  'filename'  'REUSE'?   )?
   | 'DISABLE'  'BLOCK'  'CHANGE'  'TRACKING'
@@ -3739,7 +4030,7 @@ default_table_compression
   ;
 
 default_tablespace
-  : 'DEFAULT'  'TABLESPACE'  tablespace
+  : 'DEFAULT'  'TABLESPACE'  name
   ( 'DATAFILE'  datafile_tempfile_spec )?
    extent_management_clause?
   ;
@@ -3753,7 +4044,7 @@ default_temp_tablespace
   : ( 'BIGFILE'  | 'SMALLFILE'  )? 'DEFAULT'
     (   (  'TEMPORARY'  'TABLESPACE'   )
   |  (  'LOCAL'  'TEMPORARY'  'TABLESPACE'  'FOR'   (  'ALL'  | 'LEAF'   )   )
-   ) tablespace
+   ) name
   ( 'TEMPFILE'  file_specification ( ',' file_specification )*)?
    extent_management_clause?
   ;
@@ -3776,8 +4067,8 @@ delete_secret_seps
 
 dependent_tables_clause
   : 'DEPENDENT'  'TABLES'
-    '('  table  '('  partition_spec ( ',' partition_spec)*
-   ( ',' table  '('  partition_spec ( ',' partition_spec)* )?
+    '('  name  '('  partition_spec ( ',' partition_spec)*
+   ( ',' name  '('  partition_spec ( ',' partition_spec)* )?
     ')'
    ')'
   ;
@@ -3811,17 +4102,18 @@ dim_order_clause
   ;
 
 dim_ref
-  : ( schema '.' )? attr_dim_name ( ( 'AS') ? dim__alias )?
+  : ( schema '.' )? name ( 'AS'? name )?
   ;
 
 dimension_join_clause
     : (  'JOIN'  'KEY'
-     (  child_key_column
-   |  '(' child_key_column ( ',' child_key_column )* ')'
+     (  name
+   |  '(' name ( ',' name )* ')'
     )
-   'REFERENCES'  parent_level
+   'REFERENCES'  name
    )+
   ;
+
 
 directive
     : '@'  name  arguments?
@@ -3832,14 +4124,14 @@ directives
   ;
 
 directory_based_partitions
-  : 'PARTITION'  'BY'  'DIRECTORY'   '('   '(' column_name ')' ( ',' column_name)* ')'
+  : 'PARTITION'  'BY'  'DIRECTORY'   '('   '(' name ')' ( ',' name)* ')'
    '('   '('  'PARTITION'   partition?  table_partition_description  ')' ( ',' 'PARTITION'   partition?
    table_partition_description )?  ')'
-   ( 'DIRECTORY'  'TABLESPACE'  tablespace_name )?
+   ( 'DIRECTORY'  'TABLESPACE'  name )?
   ;
 
 graph_table_column_definition
-  : value_expression ( 'AS'  column_name )?
+  : value_expression ( 'AS'  name )?
   ;
 
 graph_table_columns_clause
@@ -3902,7 +4194,7 @@ grouping_sets_clause
   ;
 
 hash_partitions
-  : 'PARTITION'  'BY'  'HASH'   '(' column ( ',' column )* ')'
+  : 'PARTITION'  'BY'  'HASH'   '(' name ( ',' name )* ')'
    (  individual_hash_partitions
   | hash_partitions_by_quantity
    )
@@ -3910,13 +4202,13 @@ hash_partitions
 
 hash_partitions_by_quantity
   : 'PARTITIONS'  hash_partition_quantity
-  ( 'STORE'  'IN'   '(' tablespace ( ',' tablespace )* ')'  )?
+  ( 'STORE'  'IN'   '(' name ( ',' name )* ')'  )?
   ( table_compression | index_compression )?
-  ( 'OVERFLOW'  'STORE'  'IN'   '(' tablespace ( ',' tablespace )* ')'  )?
+  ( 'OVERFLOW'  'STORE'  'IN'   '(' name ( ',' name )* ')'  )?
   ;
 
 hash_subparts_by_quantity
-  : 'SUBPARTITIONS'  integer ( 'STORE'  'IN'   '('  tablespace ( ',' tablespace)*  ')' )?
+  : 'SUBPARTITIONS'  integer ( 'STORE'  'IN'   '('  name ( ',' name)*  ')' )?
   ;
 
 heap_org_table_clause
@@ -3925,19 +4217,19 @@ heap_org_table_clause
 
 hier_ancestor_expression
   : 'HIER_ANCESTOR'   '('  member_expression 'AT'
-     (  'LEVEL'  level_ref
+     (  'LEVEL'  name
    | 'DEPTH'  depth_expression
     )
     ')'
   ;
 
 hier_ancestors
-  : 'HIER_ANCESTORS'   '('  member_expr  self_clause?   ')'
+  : 'HIER_ANCESTORS'   '('  expr  self_clause?   ')'
   ;
 
 hier_descendants
-  : 'HIER_DESCENDANTS'   '('  member_expr  self_clause?
-   ( 'AT'   (  'LEVEL'  level_name | 'DEPTH'  level_depth | 'LEAF'   )  )? ')'
+  : 'HIER_DESCENDANTS'   '('  expr  self_clause?
+   ( 'AT'   (  'LEVEL'  name | 'DEPTH'  integer | 'LEAF'   )  )? ')'
   ;
 
 hier_attr_clause
@@ -3963,11 +4255,11 @@ hier_attrs_clause
   ;
 
 hier_children
-  : 'HIER_CHILDREN'   '('  member_expr  ')'
+  : 'HIER_CHILDREN'   '('  expr  ')'
   ;
 
 hier_condition
-  : 'HIER_CONDITION'   '('  member_expr 'IS'   'NOT'? 
+  : 'HIER_CONDITION'   '('  expr 'IS'   'NOT'? 
    ( 'IN'  member_set |
     (  'PARENT'  | 'CHILD'  | 'ROOT'  'ANCESTOR'  | ( 'LEAF') ? 'DESCENDANT'
     | 'SIBLING'  | 'ANCESTOR'  'AT'  'LEVEL'  level  )
@@ -3995,7 +4287,7 @@ hier_first_expression
   ;
 
 hier_id
-    : 'MEASURES'  |  '('   '('  dim_alias. ')'  hier_alias  ')'
+    : 'MEASURES'  |  '('   (  name '.' )?  name  ')'
   ;
 
 hier_ids
@@ -4011,10 +4303,10 @@ hier_intersect
   ;
 
 hier_lead_lag_clause
-  : member_expression 'OFFSET'  offset_expr
+  : member_expression 'OFFSET'  expr
    ( 'WITHIN'
      (   (  'LEVEL'  | 'PARENT'   )
-   | 'ACROSS'  'ANCESTOR'  'AT'  'LEVEL'  level_ref ( 'POSITION'  'FROM'   (  'BEGINNING'  | 'END'   )  )?
+   | 'ACROSS'  'ANCESTOR'  'AT'  'LEVEL'  name ( 'POSITION'  'FROM'   (  'BEGINNING'  | 'END'   )  )?
     )
    )?
   ;
@@ -4025,8 +4317,8 @@ hier_lead_lag_expression
 
 hier_level_members
   : 'HIER_LEVEL_MEMBERS'
-     '('  member_expr ( 'WITHIN'   (  'LEVEL'  | 'PARENT'  | 'ANCESTOR'  'AT'
-     (  'LEVEL'  level_name | 'DEPTH'  level_depth  )
+     '('  expr ( 'WITHIN'   (  'LEVEL'  | 'PARENT'  | 'ANCESTOR'  'AT'
+     (  'LEVEL'  name | 'DEPTH'  integer  )
     )
    )?
     ')'
@@ -4037,7 +4329,7 @@ hier_member_at_expression
   ;
 
 hier_member_set
-  : 'HIER_MEMBER_SET'   '('  member_expr ( ',' member_expr )*  ')'
+  : 'HIER_MEMBER_SET'   '('  expr ( ',' expr )*  ')'
   ;
 
 hier_minus
@@ -4045,14 +4337,14 @@ hier_minus
   ;
 
 hier_navigation_expression
-    : (
+    :
    hier_ancestor_expression
    | hier_parent_expression
    | hier_lead_lag_expression
    | hier_first_expression
    | hier_last_expression
    | hier_member_at_expression
-   )
+
   ;
 
 hier_parent_expression
@@ -4060,11 +4352,11 @@ hier_parent_expression
   ;
 
 hier_siblings
-  : 'HIER_SIBLINGSS'   '('  member_expr  self_clause?   ')'
+  : 'HIER_SIBLINGSS'   '('  expr  self_clause?   ')'
   ;
 
 hier_position
-  : 'HIER_POSITION'   '('  member_expr 'IN'  member_set
+  : 'HIER_POSITION'   '('  expr 'IN'  member_set
    'WITHIN'  'HIERARCHY'  hierarchy_ref
    (  (  'INCLUDE'  | 'SKIP'   )  'WHEN'  'NULL'  )?  ')'
   ;
@@ -4077,7 +4369,7 @@ hier_range
   ;
 
 hier_ref
-  : ( schema '.' )? hier_name (  'AS'?   hier_alias )?  'DEFAULT'? 
+  : ( schema '.' )? name (  'AS'?   name )?  'DEFAULT'?
   ;
 
 hier_union
@@ -4089,29 +4381,29 @@ hier_union_all
   ;
 
 hier_using_clause
-  : 'USING'  ( schema '.' )? attribute_dimension level_hier_clause
+  : 'USING'  ( schema '.' )? name level_hier_clause
   ;
 
 hier_window
-  : 'HIER_WINDOW'   '('  member_set 'RELATIVE'  'TO'  member_expr
+  : 'HIER_WINDOW'   '('  member_set 'RELATIVE'  'TO'  expr
    'BETWEEN'   (  preceding_boundary | following_boundary  )   ')'
   ;
 
 hierarchical_query_clause
-    : (  'CONNECT'  'BY'   'NOCYCLE'?   condition ( 'START'  'WITH'  condition )?
+    :   'CONNECT'  'BY'   'NOCYCLE'?   condition ( 'START'  'WITH'  condition )?
   | 'START'  'WITH'  condition 'CONNECT'  'BY'   'NOCYCLE'?   condition
-   )
+
   ;
 
 hierarchy_clause
   : 'HIERARCHY'  hierarchy
-   '(' child_level ( 'CHILD'  'OF'  parent_level )+
+   '(' name ( 'CHILD'  'OF'  name )+
     dimension_join_clause?
    ')'
   ;
 
 hierarchy_ref
-  : ( attr_dim_alias. )? hier_alias
+  : ( name '.' )? name
   ;
 
 identity_clause
@@ -4132,8 +4424,8 @@ identity_options
 
 ilm_clause
   : 'ILM'
-    (  'ADD'  'POLICY'  ilm_policy_clause
-  |  (  'DELETE'  | 'ENABLE'  | 'DISABLE'   )  'POLICY'  ilm_policy_name
+    (  'ADD'  'name'  ilm_policy_clause
+  |  (  'DELETE'  | 'ENABLE'  | 'DISABLE'   )  'name'  ilm_policy_name
   | 'DELETE_ALL'  | 'ENABLE_ALL'  | 'DISABLE_ALL'
     )
   ;
@@ -4141,7 +4433,7 @@ ilm_clause
 ilm_compression_policy
     : (  table_compression  (  'SEGMENT'  | 'GROUP'   )
     (   (  'AFTER'  ilm_time_period 'OF'   (   (  'NO'  'ACCESS'   )  |  (  'NO'  'MODIFICATION'   )  | 'CREATION'   )  )
-  |  (  'ON'  function_name  )   )
+  |  (  'ON'  name  )   )
    )
   |
    (   (  'ROW'  'STORE'  'COMPRESS'  'ADVANCED'
@@ -4158,7 +4450,7 @@ ilm_inmemory_policy
     )
    'SEGMENT'? 
    (  'AFTER'  ilm_time_period 'OF'   (  'NO'  'ACCESS'  | 'NO'  'MODIFICATION'  | 'CREATION'   )
-   | 'ON'  function_name
+   | 'ON'  name
     )
   ;
 
@@ -4167,11 +4459,11 @@ ilm_policy_clause
   ;
 
 ilm_tiering_policy
-    : (  'TIER'  'TO'  tablespace ( 'SEGMENT'  | 'GROUP'  )? ( 'ON'  function_name )?  )
+    : (  'TIER'  'TO'  name ( 'SEGMENT'  | 'GROUP'  )? ( 'ON'  name )?  )
   |
-   (  'TIER'  'TO'  tablespace 'READ'  'ONLY'  ( 'SEGMENT'  | 'GROUP'  )?
+   (  'TIER'  'TO'  name 'READ'  'ONLY'  ( 'SEGMENT'  | 'GROUP'  )?
     (   (  'AFTER'  ilm_time_period 'OF'   (   (  'NO'  'ACCESS'   )  |  (  'NO'  'MODIFICATION'   )  | 'CREATION'   )  )
-   |  (  'ON'  function_name  )   )  )
+   |  (  'ON'  name  )   )  )
   ;
 
 ilm_time_period
@@ -4209,14 +4501,14 @@ import_keys
   ;
 
 incomplete_file_name
-  : +diskgroup_name (  '(' template_name ')'  )?
+  : '+' diskgroup_name (  '(' template_name ')'  )?
   ;
 
 index_attributes
   : (  (  physical_attributes_clause
    | logging_clause
    | 'ONLINE'
-    | 'TABLESPACE'   (  tablespace | 'DEFAULT'   )
+    | 'TABLESPACE'   (  name | 'DEFAULT'   )
    | index_compression
    |  (  'SORT'  | 'NOSORT'   )
    | 'REVERSE'
@@ -4241,13 +4533,13 @@ index_expr
 index_ilm_clause
   : 'ILM'
      '('
-   ( 'ADD'  'POLICY'  |  '('  'DELETE'  'POLICY'  policy_name  ')'  )?
+   ( 'ADD'  'name'  |  '('  'DELETE'  'name'  policy_name  ')'  )?
    policy_clause
     ')'
   ;
 
 index_org_overflow_clause
-    : ( 'INCLUDING'  column_name )?
+    : ( 'INCLUDING'  name )?
   'OVERFLOW'   segment_attributes_clause?
   ;
 
@@ -4291,15 +4583,17 @@ index_properties
   ;
 
 index_subpartition_clause
-    : (  'STORE'  'IN'   '(' tablespace( ',' tablespace )* ')'
+    : (  'STORE'  'IN'   '(' name ( ',' name )* ')'
   |  '(' 'SUBPARTITION'
-     subpartition? ( 'TABLESPACE'  tablespace )?  index_compression?  ( 'USABLE'  | 'UNUSABLE'  )?
+     subpartition? ( 'TABLESPACE'  name )?  index_compression?  ( 'USABLE'  | 'UNUSABLE'  )?
    ( ',' 'SUBPARTITION'
-     subpartition? ( 'TABLESPACE'  tablespace )?  index_compression?  ( 'USABLE'  | 'UNUSABLE'  )?
+     subpartition? ( 'TABLESPACE'  name )?  index_compression?  ( 'USABLE'  | 'UNUSABLE'  )?
    )*
     ')'
    )
   ;
+
+subpartition : name ;
 
 indexing_clause
   : 'INDEXING'   (  'ON'  | 'OFF'   )
@@ -4315,7 +4609,7 @@ individual_hash_subparts
   ;
 
 inline_constraint
-  : ( 'CONSTRAINT'  constraint_name )?
+  : ( 'CONSTRAINT'  name )?
    (   'NOT'?   'NULL'
    | 'UNIQUE'
    | 'PRIMARY'  'KEY'
@@ -4326,18 +4620,18 @@ inline_constraint
   ;
 
 inline_external_table
-    : 'EXTERNAL'  ' '(' ' ' '(' ' column_definition '','' ' ')' ' inline_external_table_properties ' ')' '
+    : 'EXTERNAL'   ( ( column_definition ',' )?  inline_external_table_properties )?
   ;
 
 inline_external_table_properties
     : 'TYPE'   access_driver_type?  external_table_data_props
-   ( 'REJECT'  'LIMIT'   (  integer | 'UNLIMITED'   )
+   ( 'REJECT'  'LIMIT'   (  integer | 'UNLIMITED'   ))?
   ;
 
 inline_ref_constraint
-    : (  'SCOPE'  'IS'  ( schema '.' )? scope_table
+    : (  'SCOPE'  'IS'  ( schema '.' )? name
   | 'WITH'  'ROWID'
-   | ( 'CONSTRAINT'  constraint_name )?
+   | ( 'CONSTRAINT'  name )?
    references_clause
     constraint_state?
    )
@@ -4348,15 +4642,15 @@ inmemory_attributes
   ;
 
 inmemory_clause
-    : '('  'INMEMORY'   inmemory_attributes?  ( 'TEXT'   '('   '('  quoted_name ')' ','
-   |  '(' quoted_name 'USING'  quoted_name ')' ','  ')'  )?  ')'
+    : '('  'INMEMORY'   inmemory_attributes?  ( 'TEXT'   '('   '('  QUOTED ')' ','
+   |  '(' QUOTED 'USING'  QUOTED ')' ','  ')'  )?  ')'
   | 'NO'  'INMEMORY'
    ;
 
 inmemory_column_clause
     : '('   (   '('  'INMEMORY'  (  '('  'ALL'   ')'  )?  inmemory_memcompress?   ')'
    | 'NO'  'INMEMORY'  (  '('  'ALL'   ')'  )?  )
-    '('  column ( ',' column )? +  ')'   ')' +
+    '('  column ( ',' column )? '+'  ')'   ')' +
   ;
 
 inmemory_distribute
@@ -4386,7 +4680,7 @@ inmemory_table_clause
 inner_cross_join_clause
     : (   'INNER'?   'JOIN'  table_reference
     (  'ON'  condition
-   | 'USING'   '(' column ( ',' column )* ')'
+   | 'USING'   '(' name ( ',' name )* ')'
     )
   |  (  'CROSS'
     | 'NATURAL'   'INNER'? 
@@ -4401,7 +4695,7 @@ in_paths_clause
 
 insert_into_clause
   : 'INTO'  dml_table_expression_clause  t_alias?
-  (  '(' column ( ',' column )* ')'  )?
+  (  '(' name ( ',' name )* ')'  )?
   ;
 
 insert_op
@@ -4419,6 +4713,7 @@ insert_set_clause
 insert_values_clause
   : 'VALUES'   '('   (   (  expr | 'DEFAULT'   ) ( ','  (  expr | 'DEFAULT'   ) )* | subquery )  ')'
    ( ','  '('   (  (  expr | 'DEFAULT'   ) ( ','  (  expr | 'DEFAULT'   ) )* | subquery ) ')'  )*
+   ;
 
 instance_clauses
     : (  'ENABLE'  | 'DISABLE'   ) 'INSTANCE'  'instance_name'
@@ -4453,7 +4748,7 @@ interval_year_to_month
   ;
 
 into_clause
-  : 'INTO'  ( schema '.' )? table
+  : 'INTO'  ( schema '.' )? name
   ;
 
 invoker_rights_clause
@@ -4502,6 +4797,7 @@ join_path_clause
 
 json_array_content
      : (  JSON_ARRAY_enumeration_content | JSON_ARRAY_query_content  )
+     ;
 
 json_array_element
   : expr  format_clause?
@@ -4510,10 +4806,11 @@ json_array_element
 json_array_enumeration_content
      : '('  ',' ( JSON_ARRAY_element )*  ')'
     JSON_on_null_clause?   JSON_returning_clause?
-    'STRICT'? 
+    'STRICT'?
+    ;
 
 json_array_size
-  : ( *)? | max_size
+  : '*'? | max_size
   ;
 
 json_array_spec
@@ -4540,7 +4837,7 @@ json_columns_clause
   ;
 
 json_exists_column
-  : column_name  JSON_value_return_type?
+  : name  JSON_value_return_type?
   'EXISTS'   'PATH'?    JSON_path?   JSON_exists_on_error_clause?
    JSON_exists_on_empty_clause?
   ;
@@ -4580,7 +4877,7 @@ json_on_null_clause
    ;
 
 json_parameters
-     : (  'TABLESPACE'  tablespace
+     : (  'TABLESPACE'  name
   | storage_clause
   |  '('   ( 'CHUNK'  | 'PCTVERSION'  | 'FREEPOOLS'  )  integer  ')'
   | 'RETENTION'
@@ -4588,7 +4885,7 @@ json_parameters
   ;
 
 json_passing_clause
-  : 'PASSING'  expr 'AS'  identifier ( ',' expr 'AS'  identifier )*
+  : 'PASSING'  expr 'AS'  name ( ',' expr 'AS'  name )*
   ;
 
 json_path
@@ -4596,7 +4893,7 @@ json_path
   ;
 
 json_property_graph_object_access_expr
-  : element_variable.property_name .  '(' json_prop_graph_obj_access_step ')'
+  : element_variable.name .  '(' json_prop_graph_obj_access_step ')'
   .  json_item_method?
   ;
 
@@ -4605,9 +4902,10 @@ json_prop_graph_obj_access_step
   ;
 
 json_query_column
-  : column_name JSON_query_return_type 'FORMAT'  'JSON'
+  : name JSON_query_return_type 'FORMAT'  'JSON'
     (  '(' 'ALLOW'  | 'DISALLOW'  ')'  'SCALARS'  )?  JSON_query_wrapper_clause?
    'PATH'  JSON_path  JSON_query_on_error_clause?
+   ;
 
 json_query_on_empty_clause
     : (  'ERROR'
@@ -4690,7 +4988,7 @@ json_scalar_spec_item
   ;
 
 json_storage_clause
-    : 'JSON'   '('  json_column …  ')'  'STORE'  'AS'
+    : 'JSON'   '('  json_column+ ')'  'STORE'  'AS'
      '('   '('   '('  json_parameters  ')'
    |  LOB_segname?  (  '('  json_parameters  ')' )?
     ')'   ')'
@@ -4716,7 +5014,7 @@ json_transform_returning_clause
   ;
 
 json_type_column
-  : column_name json_type_specification
+  : name json_type_specification
   ;
 
 json_type_modifier
@@ -4739,7 +5037,7 @@ json_modifier_limit
   ;
 
 json_value_column
-  : column_name  JSON_value_return_type?   'TRUNCATE'? 
+  : name  JSON_value_return_type?   'TRUNCATE'? 
     'PATH'?    JSON_path?   JSON_value_on_error_clause?
     JSON_value_on_empty_clause?
     JSON_value_on_mismatch_clause?
@@ -4797,15 +5095,15 @@ key_clause
   ;
 
 key_value_clause
-    : 'KEY'?   string  '('  ':' | 'IS'   ')'
-    (   '('  column_name  ')'   column_tags_clause?
+    : 'KEY'?   string  (  ':' | 'IS'  )
+    (   '('  name  ')'   column_tags_clause?
    |  '('  duality_view_subquery  ')'  |  duality_view_subquery?
     )
-   | 'UNNEST'   '('  duality_view_subquery }
+   | 'UNNEST'  duality_view_subquery
   ;
 
 key_management_clauses
-    : (  set_key
+    :   set_key
   | create_key
   | use_key
   | set_key_tag
@@ -4814,7 +5112,7 @@ key_management_clauses
   | migrate_key
   | reverse_migrate_key
   | move_keys
-   )
+
   ;
 
 keystore_clause
@@ -4836,7 +5134,7 @@ keystore_management_clauses
   ;
 
 label
-  : identifier
+  : name
   ;
 
 label_disjunction
@@ -4848,24 +5146,18 @@ label_expression
   ;
 
 lead_lag_clause
-  : 'HIERARCHY'  hierarchy_ref 'OFFSET'  offset_expr
-   (  (
-   'WITHIN'   (  'LEVEL'  | 'PARENT'   )
-   | 'ACROSS'  'ANCESTOR'  'AT'  'LEVEL'  level_ref ( 'POSITION'  'FROM'   (  'BEGINNING'  | 'END'   )
-    )
-   )?
-  ;
+  : 'HIERARCHY'  hierarchy_ref 'OFFSET'  expr
+   ( 'WITHIN'   (  'LEVEL'  | 'PARENT'   )
+   | 'ACROSS'  'ANCESTOR'  'AT'  'LEVEL'  name ( 'POSITION'  'FROM'   (  'BEGINNING'  | 'END'   ) )?
+   )
+   ;
 
 lead_lag_expression
-  : lead_lag_function_name  '('  calc_meas_expression  ')'  'OVER'   '('  lead_lag_clause  ')'
+  : lead_lag_name  '('  calc_meas_expression  ')'  'OVER'   '('  lead_lag_clause  ')'
   ;
 
-lead_lag_function_name
+lead_lag_name
     : (  'LAG'  | 'LAG_DIFF'  | 'LAG_DIFF_PERCENT'  | 'LEAD'  | 'LEAD_DIFF'  | 'LEAD_DIFF_PERCENT'   )
-  ;
-
-letter
-    : (  upper_letter | lower_letter  )
   ;
 
 level_clause
@@ -4878,7 +5170,7 @@ level_clause
   ;
 
 level_group_type
-  : 'DYNAMIC'  | 'MATERIALIZED'  ( 'USING'  ( schema '.')? table )?
+  : 'DYNAMIC'  | 'MATERIALIZED'  ( 'USING'  ( schema '.')? name )?
   ;
 
 level_hier_clause
@@ -4886,11 +5178,11 @@ level_hier_clause
   ;
 
 level_member_literal
-  : level_ref  (  pos_member_keys | named_member_keys  )
+  : name  (  pos_member_keys | named_member_keys  )
   ;
 
 level_specification
-    : '('  ( ( dim_name. )? hier_name. )? level_name  ')'
+    : '('  name3  ')'
   ;
 
 levels_clause
@@ -4911,7 +5203,7 @@ list_partition_desc
 
 list_partitions
   : 'PARTITION'  'BY'  'LIST'   '('  column ( ',' column)*  ')'
-  ( 'AUTOMATIC'  ( 'STORE'  'IN'   '('  tablespace ( ',' tablespace )*  ')'  )? )?
+  ( 'AUTOMATIC'  ( 'STORE'  'IN'   '('  name ( ',' name )*  ')'  )? )?
    '(' 'PARTITION'   partition?
    list_values_clause table_partition_description
    ( ',' 'PARTITION'   partition?
@@ -4933,10 +5225,10 @@ list_partitionset_clause
   ;
 
 list_partitionset_desc
-  : 'PARTITIONSET'  partition_set list_values_clause
-   ( 'TABLESPACE'  'SET'  tablespace_set )?
+  : 'PARTITIONSET'  name list_values_clause
+   ( 'TABLESPACE'  'SET'  name )?
     LOB_storage_clause?
-   ( 'SUBPARTITIONS'  'STORE'  'IN'   '('  tablespace_set …  ')'  )?
+   ( 'SUBPARTITIONS'  'STORE'  'IN'   '('  name+ ')'  )?
   ;
 
 list_subpartition_desc
@@ -4998,8 +5290,8 @@ lob_partition_storage
 
 lob_partitioning_storage
   : 'LOB'   '(' LOB_item ')'  'STORE'  'AS'  ( 'BASICFILE'  | 'SECUREFILE') ?
-   ( LOB_segname (  '('  'TABLESPACE'  tablespace | 'TABLESPACE'  'SET'  tablespace_set  ')'  )?
-   |  '('  'TABLESPACE'  tablespace | 'TABLESPACE'  'SET'  tablespace_set  ')'
+   ( LOB_segname (  '('  'TABLESPACE'  name | 'TABLESPACE'  'SET'  name  ')'  )?
+   |  '('  'TABLESPACE'  name | 'TABLESPACE'  'SET'  name  ')'
    )?
   ;
 
@@ -5026,7 +5318,7 @@ lob_storage_clause
   ;
 
 lob_storage_parameters
-    : (  ( 'TABLESPACE'  tablespace | 'TABLESPACE'  'SET'  tablespace_set )
+    : (  ( 'TABLESPACE'  name | 'TABLESPACE'  'SET'  name )
    | LOB_parameters storage_clause?
     )+
   | storage_clause
@@ -5208,7 +5500,7 @@ memoptimize_write_clause
 merge_insert_clause
     : 'WHEN'  'NOT'  'MATCHED'  'THEN'
     'INSERT'
-     (  (  '(' column ( ',' column )* ')'  )?
+     (  (  '(' name ( ',' name )* ')'  )?
    'VALUES'   '('  (  expr | 'DEFAULT'   )
    ( ','  (  expr | 'DEFAULT'   ) )*
     ')'  |
@@ -5229,7 +5521,6 @@ merge_into_new_keystore
    'INTO'  'NEW'  'KEYSTORE'  'keystore3_location' 'IDENTIFIED'  'BY'
      (  'EXTERNAL'  'STORE'  | keystore3_password  )
   ;
-  ;
 
 merge_op
   : 'MERGE'  pathExpr '=' rhsExpr
@@ -5237,7 +5528,6 @@ merge_op
    (  (  'IGNORE'  | 'ERROR'   ) 'ON'  'MISMATCH'  )?
    (  (  'IGNORE'  | 'ERROR'  | 'NULL'   ) 'ON'  'NULL'  )?
    (  (  'IGNORE'  | 'ERROR'   ) 'ON'  'EMPTY'  )?
-  ;
   ;
 
 merge_table_partitions
@@ -5251,7 +5541,6 @@ merge_table_partitions
     parallel_clause?
     'ONLINE'? 
     allow_disallow_clustering?
-  ;
   ;
 
 merge_table_subpartitions
@@ -5283,7 +5572,7 @@ migrate_key
     : (  'USE'  | 'SET'   )  'ENCRYPTION'?   'KEY'  'key_id'
    'IDENTIFIED'  'BY'  HSM_auth_string
    ( 'FORCE'  'KEYSTORE'  )?
-   'MIGRATE'  'USING'  software_keystore_password
+   'MIGRATE'  'USING'  string
    ( 'WITH'  'BACKUP'  ( 'USING'  'backup_identifier' )? )?
   ;
 
@@ -5293,11 +5582,11 @@ mining_analytic_clause
 
 mining_attribute_clause
   : 'USING'
-    (  *
-  |  (  ( schema '.' )? table . *
+    (  '*'
+  |  (  ( schema '.' )? name '.' '*'
    | expr ( 'AS'  alias )?
     )
-   ( ','  (  ( schema '.' )? table . *
+   ( ','  (  ( schema '.' )? name '.' '*'
    | expr ( 'AS'  alias )?
     )
    )*
@@ -5394,8 +5683,8 @@ modify_external_table_properties
   ;
 
 modify_filegroup_clause
-  : 'MODIFY' 'FILEGROUP' filegroup_name
-   'SET' '( file_type. )? property_name' '=' 'property_value'
+  : 'MODIFY' 'FILEGROUP' name
+   'SET' '( file_type. )? name' '=' 'value'
   ;
 
 modify_hash_partition
@@ -5413,7 +5702,7 @@ modify_index_default_attrs
   : 'MODIFY' 'DEFAULT' 'ATTRIBUTES'
     ( 'FOR' 'PARTITION' partition )?
     (  physical_attributes_clause
-   | 'TABLESPACE' ( tablespace | 'DEFAULT' )
+   | 'TABLESPACE' ( name | 'DEFAULT' )
    | logging_clause
     )+
   ;
@@ -5492,7 +5781,7 @@ modify_opaque_type
    ;
 
 modify_partitionset
-  : 'MODIFY' 'PARTITIONSET' partition_set 'ADD' 'VALUES'  '('   '('  value  ')' ( ',' value)* ')'
+  : 'MODIFY' 'PARTITIONSET' name 'ADD' 'VALUES'  '('   '('  value  ')' ( ',' value)* ')'
   ;
 
 modify_range_partition
@@ -5580,10 +5869,10 @@ move_mv_log_clause
   ;
 
 move_partitionset
-  : 'MOVE'  'PARTITIONSET'  partition_set 'TABLESPACE'  'SET'  tablespace_set
-   ( 'SUBPARTITIONS'  'STORE'  'IN'   '('   '(' tablespace_set ')' ( ','"tablespace_set )*  ')'  )?
-   ( 'LOB'   '('   '(' lob_column_name ')' ( ',' lob_column_name )* ')'  'STORE'  'AS'   '('  'TABLESPACE'  'SET'
-     '('   '(' tablespace_set ')' ( ',' tablespace_set)*  ')'  )?
+  : 'MOVE'  'PARTITIONSET'  name 'TABLESPACE'  'SET'  name
+   ( 'SUBPARTITIONS'  'STORE'  'IN'   '('   name ( ',' name )*  ')'  )?
+   ( 'LOB'   '('   lob_column_name ( ',' lob_column_name )* ')'  'STORE'  'AS'   '('  'TABLESPACE'  'SET'
+     '('   name ( ',' name)*  ')'  )?
   ;
 
 move_table_clause
@@ -5628,7 +5917,7 @@ move_table_subpartition
   ;
 
 move_to_filegroup_clause
-  : 'MOVE'  'FILE'  'ASM_filename' 'TO'  'FILEGROUP'  filegroup_name
+  : 'MOVE'  'FILE'  'ASM_filename' 'TO'  'FILEGROUP'  name
   ;
 
 move_keys
@@ -5639,7 +5928,7 @@ move_keys
     'IDENTIFIED'  'BY'  keystore_password
    ( 'WITH'  'IDENTIFIER'  'IN'
      (  'key_identifier' ( ',' 'key_identifier')* |  '('  subquery  ')'   ) )?
-   ( 'WITH'  'BACKUP'  ( 'USING'  'backup_identifier')? )? ;
+   ( 'WITH'  'BACKUP'  ( 'USING'  'backup_identifier')? )?
   ;
 
 multi_column_for_loop
@@ -5682,15 +5971,15 @@ mv_log_augmentation
     | 'PRIMARY'  'KEY'
     | 'ROWID'
     | 'SEQUENCE'
-     ) (  '(' column ( ',' column )* ')'  )?
+     ) (  '(' name ( ',' name )* ')'  )?
    |  '(' column ( ',' column )*  ')'
     ) ( ','  (   (  'OBJECT'  'ID'
     | 'PRIMARY'  'KEY'
     | 'ROWID'
     | 'SEQUENCE'
      )
-   (  '(' column ( ',' column )* ')'  )?
-   |  '(' column ( ',' column )* ')'
+   (  '(' name ( ',' name )* ')'  )?
+   |  '(' name ( ',' name )* ')'
     )
    )*
     new_values_clause?
@@ -5712,24 +6001,13 @@ name
   : name_start name_continue*
   ;
 
-name_continue
-    : (  letter | digit | _  )
-  ;
-
-name_continue_lower
-     : (  lower_letter | digit | _  )
-  ;
-
-name_start
-    : (  letter | _  )
-  ;
 
 named_member_keys
-  : '( ' attr_name '=' ( ',' attr_name '=' member_key_expr )* ')? '
+  : '( ' name '=' ( ',' name '=' member_key_expr )* ')? '
   ;
 
 nested_clause
-  : table_reference  '(' 'NESTED'  ( 'PATH') ? ')'  identifier
+  : table_reference  '(' 'NESTED' 'PATH'? ')'  name
   (
    '(' '.' ( JSON_object_key array_step )?  ')'  |
    '(' ',' JSON_basic_path_expression  ')'
@@ -5767,20 +6045,20 @@ new_values_clause
    ;
 
 numeric_file_name
-  : +diskgroup_name.filenumber.incarnation_number
+  : '+' diskgroup_name '.' filenumber '.' incarnation_number
   ;
 
 object_field_name
-    : object_type_name_lower
+    : name
   ;
 
 object_field_name_lower
-    : ( schema_name_lower .)? simple_object_type_name_lower
+    : ( schema_name_lower '.' )? simple_object_type_name_lower
   ;
 
 object_gen_clause
-  : 'JSON'   (   '(' key_value_clause ')'  ( ','  '(' key_value_clause ')' )*
-   ( ',' flex_clause )?  )
+  : 'JSON'      '(' key_value_clause ')'  ( ','  '(' key_value_clause ')' )*
+   ( ',' flex_clause )?
   ;
 
 object_properties
@@ -5795,12 +6073,12 @@ object_properties
   ;
 
 object_step
-  : . (  simple_name | quoted_name | *  )
+  : '.' (  name | QUOTED | '*'  )
   ;
 
 object_table
   : 'OF'
-    ( schema '.' )? object_type
+    ( schema '.' )? name
     object_table_substitution?
    (  '(' object_properties ')'  )?
    ( 'ON'  'COMMIT'   (  'DELETE'  | 'PRESERVE'   ) 'ROWS'  )?
@@ -5819,10 +6097,10 @@ object_type_col_properties
   ;
 
 object_view_clause
-  : 'OF'  ( schema '.' )? type_name
+  : 'OF'  ( schema '.' )? name
    (  'WITH'  'OBJECT'   (  'IDENTIFIER'  | 'ID'   )
     (  'DEFAULT'  |  '('  attribute ( ',' attribute )*  ')'   )
-  | 'UNDER'  ( schema '.' )? superview
+  | 'UNDER'  ( schema '.' )? name
    )
   (  '('   (  out_of_line_constraint
    | attribute inline_constraint+
@@ -5842,13 +6120,13 @@ oid_clause
 oid_index_clause
   : 'OIDINDEX'   index?
    '('  (  physical_attributes_clause
-   | 'TABLESPACE'  tablespace
+   | 'TABLESPACE'  name
     )+
    ')'
   ;
 
 on_comp_partitioned_table
-  : ( 'STORE'  'IN'   '('  tablespace ( ',' tablespace )*  ')'  )?
+  : ( 'STORE'  'IN'   '('  name ( ',' name )*  ')'  )?
     '('  'PARTITION'
      partition?
    (  (  segment_attributes_clause
@@ -5877,10 +6155,10 @@ on_error_clause
    ;
 
 on_hash_partitioned_table
-    : (  'STORE'  'IN'   '(' tablespace ( ',' tablespace )* ')'
-  |  '(' 'PARTITION'   partition?  ( 'TABLESPACE'  tablespace )?
+    : (  'STORE'  'IN'   '(' name ( ',' name )* ')'
+  |  '(' 'PARTITION'   partition?  ( 'TABLESPACE'  name )?
     index_compression?  ( 'USABLE'  | 'UNUSABLE'  )?
-   ( ',' 'PARTITION'   partition?  ( 'TABLESPACE'  tablespace )?
+   ( ',' 'PARTITION'   partition?  ( 'TABLESPACE'  name )?
     index_compression?  ( 'USABLE'  | 'UNUSABLE'  )? )*
     ')'
    )
@@ -5904,13 +6182,13 @@ on_list_partitioned_table
   ;
 
 on_object_clause
-  : 'ON'   (  ( schema '.' )? object
+  : 'ON'   (  ( schema '.' )? name
    | 'USER'  user ( ',' user )*
-   | 'DIRECTORY'  directory_name
-   | 'EDITION'  edition_name
-   | 'MINING'  'MODEL'  ( schema '.' )? mining_model_name
-   | 'JAVA'   (  'SOURCE'  | 'RESOURCE'   ) ( schema '.' )? object
-   | 'SQL'  'TRANSLATION'  'PROFILE'  ( schema '.' )? profile
+   | 'DIRECTORY'  name
+   | 'EDITION'  name
+   | 'MINING'  'MODEL'  ( schema '.' )? name
+   | 'JAVA'   (  'SOURCE'  | 'RESOURCE'   ) ( schema '.' )? name
+   | 'SQL'  'TRANSLATION'  'PROFILE'  ( schema '.' )? name
     )
   ;
 
@@ -5937,6 +6215,8 @@ open_keystore
    'IDENTIFIED'  'BY'   (  'EXTERNAL'  'STORE'  | keystore_password  )
    ( 'CONTAINER'  '='  (  'ALL'  | 'CURRENT'   ) )?
   ;
+
+keystore_password : string ;
 
 operation
     : add_set_op
@@ -5980,14 +6260,14 @@ order_by_clause
   ;
 
 ordinality_column
-  : column_name 'FOR'  'ORDINALITY'
+  : name 'FOR'  'ORDINALITY'
    ;
 
 out_of_line_constraint
-    : ( 'CONSTRAINT'  constraint_name )?
-   (  'UNIQUE'   '(' column ( ',' column )* ')'
-  | 'PRIMARY'  'KEY'   '(' column ( ',' column )* ')'
-  | 'FOREIGN'  'KEY'   '(' column ( ',' column )* ')'  references_clause  )
+    : ( 'CONSTRAINT'  name )?
+   (  'UNIQUE'   '(' name ( ',' name )* ')'
+  | 'PRIMARY'  'KEY'   '(' name ( ',' name )* ')'
+  | 'FOREIGN'  'KEY'   '(' name ( ',' name )* ')'  references_clause  )
     constraint_state?
   | 'CHECK'   '(' condition ')'   constraint_state?   precheck_state?
   ;
@@ -6011,9 +6291,9 @@ out_of_line_part_storage
 
 out_of_line_ref_constraint
     : (  'SCOPE'  'FOR'   '('  (  ref_col | ref_attr  ) ')'
-   'IS'  ( schema '.' )? scope_table
+   'IS'  ( schema '.' )? name
   | 'REF'   '('  (  ref_col | ref_attr  ) ')'  'WITH'  'ROWID'
-   | ( 'CONSTRAINT'  constraint_name )? 'FOREIGN'  'KEY'
+   | ( 'CONSTRAINT'  name )? 'FOREIGN'  'KEY'
      '('   (  ref_col ( ',' ref_col )? | ref_attr ( ',' ref_attr )?  )  ')'  references_clause
     constraint_state?
    )
@@ -6049,7 +6329,7 @@ parenthesized_path_pattern_where_clause
   ;
 
 partial_database_recovery
-    : (  'TABLESPACE'  tablespace ( ',' tablespace )*
+    : (  'TABLESPACE'  name ( ',' name )*
   | 'DATAFILE'   (  'filename' | filenumber  )
    ( ',' 'filename' | filenumber )*
    )
@@ -6091,6 +6371,9 @@ partition_extended_names
    ( ',' partition |  (  'FOR'   '('  partition_key_value ( ',' partition_key_value )*  ')'   ) )*
   ;
 
+partition_key_value : value ;
+subpartition_key_value : value ;
+
 partition_extension_clause
     : (  'PARTITION'   '(' partition ')'
   | 'PARTITION'  'FOR'   '(' partition_key_value ( ',' partition_key_value)* ')'
@@ -6110,8 +6393,8 @@ partition_spec
   ;
 
 partitioning_storage_clause
-  : ( ( ( 'TABLESPACE'  tablespace | 'TABLESPACE'  'SET'  tablespace_set )
-   | 'OVERFLOW'  ( 'TABLESPACE'  tablespace)? | 'TABLESPACE'  'SET'  tablespace_set )?
+  : ( ( 'TABLESPACE'  name | 'TABLESPACE'  'SET'  name )
+   | 'OVERFLOW'  ( 'TABLESPACE'  name)? | 'TABLESPACE'  'SET'  name )?
    | table_compression
    | index_compression
    | inmemory_clause
@@ -6119,12 +6402,10 @@ partitioning_storage_clause
    | LOB_partitioning_storage
    | 'VARRAY'  varray_item 'STORE'  'AS'  ( 'SECUREFILE'  | 'BASICFILE') ? 'LOB'  LOB_segname
    | json_storage_clause
-   )+
-  )?
   ;
 
 partitionset_clauses
-    : (  range_partitionset_clause | list_partitionset_clause  )
+    :   range_partitionset_clause | list_partitionset_clause
   ;
 
 password_parameters
@@ -6168,7 +6449,7 @@ path_pattern_list
   ;
 
 path_prefix_clause
-  : 'PATH_PREFIX'  '='  (  'path_name' | directory_object_name | 'NONE'   )
+  : 'PATH_PREFIX'  '='  (  string | name | 'NONE'   )
   ;
 
 path_primary
@@ -6184,15 +6465,15 @@ path_variable_declaration
   ;
 
 path_variable
-    : identifier
+    : name
   ;
 
 pdb_change_state
-    : pdb_name?   (  pdb_open | pdb_close | pdb_save_or_discard_state  )
+    : name?   (  pdb_open | pdb_close | pdb_save_or_discard_state  )
   ;
 
 pdb_change_state_from_root
-    : (  pdb_name ( ',' pdb_name )* | 'ALL'  ( 'EXCEPT'  pdb_name ( ',' pdb_name )* )?  )
+    : (  name ( ',' name )* | 'ALL'  ( 'EXCEPT'  name ( ',' name )* )?  )
    (  pdb_open | pdb_close | pdb_save_or_discard_state  )
   ;
 
@@ -6201,7 +6482,7 @@ pdb_close
   ;
 
 pdb_datafile_clause
-    : pdb_name?  'DATAFILE'
+    : name?  'DATAFILE'
      (   (   (  'filename' | filenumber  ) ( ',' 'filename' | filenumber )*  ) | 'ALL'   )
     (  'ONLINE'  | 'OFFLINE'   )
   ;
@@ -6219,7 +6500,7 @@ pdb_general_recovery
   : 'RECOVER'   'AUTOMATIC'?   ( 'FROM'  'location' )?
    ( 'DATABASE'
     |
-   'TABLESPACE'  tablespace ( ',' tablespace )*
+   'TABLESPACE'  name ( ',' name )*
    |
    'DATAFILE'   (  'filename' | filenumber  )
    ( ',' 'filename' | filenumber )*
@@ -6231,9 +6512,9 @@ pdb_general_recovery
   ;
 
 pdb_logging_clauses
-    : (  logging_clause
+    :   logging_clause
   | pdb_force_logging_clause
-   )
+
   ;
 
 pdb_managed_recovery
@@ -6250,14 +6531,14 @@ pdb_open
   ;
 
 pdb_recovery_clauses
-    : pdb_name?   (  pdb_general_recovery
+    : name?   (  pdb_general_recovery
    |  (  'BEGIN'  | 'END'   ) 'BACKUP'
     |  (  'ENABLE'  | 'DISABLE'   ) 'RECOVERY'
      )
   ;
 
 pdb_refresh_mode_clause
-  : 'REFRESH'  'MODE'   (  'MANUAL'  | 'EVERY'  refresh_interval  (  'MINUTES'  | 'HOURS'  ) | 'NONE'   )
+  : 'REFRESH'  'MODE'   (  'MANUAL'  | 'EVERY'  integer  (  'MINUTES'  | 'HOURS'  ) | 'NONE'   )
   ;
 
 pdb_save_or_discard_state
@@ -6265,12 +6546,12 @@ pdb_save_or_discard_state
   ;
 
 pdb_settings_clauses
-    : (   pdb_name?
-    (  'DEFAULT'  'EDITION'  '=' edition_name
+    : (   name?
+    (  'DEFAULT'  'EDITION'  '=' name
    | 'SET'  'DEFAULT'   '('  'BIGFILE'  | 'SMALLFILE'   ')'  'TABLESPACE'
-    | 'DEFAULT'  'TABLESPACE'  tablespace_name
-   | 'DEFAULT'  'TEMPORARY'  'TABLESPACE'   (  tablespace | tablespace_group_name  )
-   | 'RENAME'  'GLOBAL_NAME'  'TO'  database'.' domain ( . domain )*
+    | 'DEFAULT'  'TABLESPACE'  name
+   | 'DEFAULT'  'TEMPORARY'  'TABLESPACE'   name
+   | 'RENAME'  'GLOBAL_NAME'  'TO'  database '.' domain ( '.' domain )*
    | set_time_zone_clause
    | database_file_clauses
    | supplemental_db_logging
@@ -6282,10 +6563,7 @@ pdb_settings_clauses
    | 'SET'  'CONTAINER_MAP'  '=' 'map_object'
     )
    )
-  | 'CONTAINERS'   (  'DEFAULT'  'TARGET'  '='  (   '(' container_name ')'  | 'NONE'
-    | 'HOST'  '='  quoted_name
-   | 'PORT'  '=' quoted_name  )
-    )
+  | 'CONTAINERS'   (  'DEFAULT'  'TARGET'  '='  (   '(' name ')'  | 'NONE' | 'HOST'  '='  QUOTED | 'PORT'  '=' QUOTED  ) )
   ;
 
 pdb_storage_clause
@@ -6307,7 +6585,7 @@ pdb_snapshot_clause
   ;
 
 pdb_unplug_clause
-  : pdb_name 'UNPLUG'  'INTO'  'filename'
+  : name 'UNPLUG'  'INTO'  'filename'
   ;
 
 period_definition
@@ -6330,10 +6608,12 @@ permanent_tablespace_attrs
   ;
 
 permanent_tablespace_clause
-  : 'TABLESPACE'  ( 'IF'  'NOT'  'EXISTS'  )? tablespace
+  : 'TABLESPACE'  ( 'IF'  'NOT'  'EXISTS'  )? name
    ( 'DATAFILE'  file_specification ( ',' file_specification )* )?
     permanent_tablespace_attrs?
   ;
+
+file_specification : string ;
 
 physical_attributes_clause
   : (  (  'PCTFREE'  integer
@@ -6345,23 +6625,26 @@ physical_attributes_clause
   ;
 
 physical_properties
-    : (   deferred_segment_creation?  segment_attributes_clause  table_compression?
+    :   deferred_segment_creation?  segment_attributes_clause  table_compression?
     inmemory_table_clause?   ilm_clause?
   |  deferred_segment_creation?  'ORGANIZATION'
      (  'HEAP'   segment_attributes_clause?  heap_org_table_clause
    | 'INDEX'   segment_attributes_clause?  index_org_table_clause
    | 'EXTERNAL'  'PARTITION'  'ATTRIBUTES'  external_table_clause ( 'REJECT'  'LIMIT'  )?
     )
-  | 'CLUSTER'  cluster  '(' column ( ',' column )* ')'
-   )
+  | 'CLUSTER'  cluster  '(' name ( ',' name )* ')'
+
   ;
 
 pivot_clause
   : 'PIVOT'   'XML'? 
-    '('  aggregate_function  '('  expr  ')'  ( ( 'AS') ? alias )?
-   ( ',' aggregate_function  '('  expr  ')'  ( ( 'AS') ? alias )? )*
+    '('  aggregate_function  '('  expr  ')'  ( 'AS'? alias )?
+   ( ',' aggregate_function  '('  expr  ')'  ( 'AS'? alias )? )*
   ;
 
+aggregate_function
+  :
+  ;
 
 pivot_for_clause
   : 'FOR'   (  column
@@ -6372,7 +6655,7 @@ pivot_for_clause
 pivot_in_clause
   : 'IN'   '('  ( ( ( expr
      |  '('  expr ( ',' expr)*  ')'
-     ) ( ( 'AS') ? alias)?
+     ) ( 'AS'? alias)?
      )+
      | subquery
      | 'ANY'  ( ',' 'ANY') *
@@ -6385,7 +6668,7 @@ plsql_declarations
   ;
 
 policy_clause
-     : '('  ( 'OPTIMIZE'  condition_clause )? | tiering_clause  PLSQL_function_name?   ')'
+     : '('  ( 'OPTIMIZE'  condition_clause )? | tiering_clause  PLSQL_name?   ')'
   ;
 
 pos_member_keys
@@ -6393,10 +6676,10 @@ pos_member_keys
   ;
 
 preceding_boundary
-    : (  'UNBOUNDED'  'PRECEDING'  | offset_expr 'PRECEDING'   )
+    : (  'UNBOUNDED'  'PRECEDING'  | expr 'PRECEDING'   )
   'AND'
     (  'CURRENT'  'MEMBER'
-    | offset_expr  (  'PRECEDING'  | 'FOLLOWING'   )
+    | expr  (  'PRECEDING'  | 'FOLLOWING'   )
    | 'UNBOUNDED'  'FOLLOWING'
     )
   ;
@@ -6424,11 +6707,11 @@ privilege_audit_clause
   ;
 
 program_unit
-    : (  'FUNCTION'  ( schema '.' )? function_name
+    : (  'FUNCTION'  ( schema '.' )? name
   |
-  'PROCEDURE'  ( schema '.' )? procedure_name
+  'PROCEDURE'  ( schema '.' )? name
   |
-  'PACKAGE'  ( schema '.' )? package_name  )
+  'PACKAGE'  ( schema '.' )? name  )
   ;
 
 property_clause
@@ -6436,7 +6719,7 @@ property_clause
    ;
 
 property_exists
-  : 'PROPERTY_EXISTS'   '('  element_reference ',' property_name  ')'
+  : 'PROPERTY_EXISTS'   '('  element_reference ',' name  ')'
   ;
 
 proxy_clause
@@ -6450,7 +6733,7 @@ qdr_expression
 
 qualified_disk_clause
   : search_string
-  ( 'NAME'  disk_name )?
+  ( 'NAME'  name )?
   ( 'SIZE'  size_clause )?
   ( 'FORCE'  | 'NOFORCE'  )?
   ;
@@ -6496,20 +6779,20 @@ query_rewrite_clause
   ;
 
 query_scalar_field_name
-     : (  name | quoted_name  )
+     : (  name | QUOTED  )
   ;
 
 query_table_expression
-    : (  query_name
+    : (  name
   | ( schema '.' )?
-    (  table ( modified_external_table
+    (  name ( modified_external_table
    | partition_extension_clause
    |  '@'  dblink
    )?
-   |  (  view | materialized view  ) (  '@'  dblink )?
+   |  name (  '@'  dblink )?
    | hierarchy
-   | analytic_view ( 'HIERARCHIES'
-     '('  ( ( attr_dim. )? hierarchy ( ',' ( attr_dim. )? hierarchy )* )?  ')'  )?
+   | name ( 'HIERARCHIES'
+     '('  ( ( name '.' )? hierarchy ( ',' ( name '.' )? hierarchy )* )?  ')'  )?
    | inline_external_table
     ) sample_clause?
   |  'LATERAL'?    '(' subquery  subquery_restriction_clause?  ')'
@@ -6522,11 +6805,10 @@ quiesce_clauses
    ;
 
 quotagroup_clauses
-    : (  'ADD'  'QUOTAGROUP'  quotagroup_name ( 'SET'  property_name '=' property_value )?
-  | 'MODIFY'  'QUOTAGROUP'  quotagroup_name 'SET'  property_name '=' property_value
-  | 'MOVE'  'FILEGROUP'  filegroup_name 'TO'  quotagroup_name
-  | 'DROP'  'QUOTAGROUP'  quotagroup_name
-   )
+    :   'ADD'  'QUOTAGROUP'  name ( 'SET'  name '=' value )?
+  | 'MODIFY'  'QUOTAGROUP'  name 'SET'  name '=' value
+  | 'MOVE'  'FILEGROUP'  name 'TO'  name
+  | 'DROP'  'QUOTAGROUP'  name
   ;
 
 qry_transform_clause
@@ -6546,7 +6828,7 @@ range_partition_desc
 
 range_partitions
   : 'PARTITION'  'BY'  'RANGE'   '(' column( ',' column )* ')'
-   ( 'INTERVAL'   '(' expr ')'  ( 'STORE'  'IN'   '('  tablespace ( ',' tablespace)* ')'  )? )?
+   ( 'INTERVAL'   '(' expr ')'  ( 'STORE'  'IN'   '('  name ( ',' name)* ')'  )? )?
    '('  'PARTITION'   partition?
    range_values_clause table_partition_description
     external_part_subpart_data_props?
@@ -6569,10 +6851,10 @@ range_partitionset_clause
   ;
 
 range_partitionset_desc
-  : 'PARTITIONSET'  partition_set range_values_clause
-   ( 'TABLESPACE'  'SET'  tablespace_set )?
+  : 'PARTITIONSET'  name range_values_clause
+   ( 'TABLESPACE'  'SET'  name )?
     LOB_storage_clause?
-   ( 'SUBPARTITIONS'  'STORE'  'IN'   '('  tablespace_set …  ')'  )?
+   ( 'SUBPARTITIONS'  'STORE'  'IN'   '('  name+  ')'  )?
   ;
 
 range_subpartition_desc
@@ -6608,7 +6890,7 @@ rebuild_clause
    |  (  'REVERSE'  | 'NOREVERSE'   )
    )?
    ( parallel_clause
-   | 'TABLESPACE'  tablespace
+   | 'TABLESPACE'  name
    | 'PARAMETERS'   '('  'ODCI_parameters'  ')'
    | XMLIndex_parameters_clause
    | 'ONLINE'
@@ -6632,13 +6914,13 @@ recovery_clauses
   ;
 
 redo_log_file_spec
-  : ( 'filename | ASM_filename'
-  |  '(' 'filename | ASM_filename'
-   ( ',' 'filename | ASM_filename' )* ')'
+  : ( filename | ASM_filename
+  |  '(' filename | ASM_filename
+   ( ',' filename | ASM_filename )* ')'
   )?
   ( 'SIZE'  size_clause )?
   ( 'BLOCKSIZE'  size_clause
-   'REUSE'? 
+   'REUSE'? )?
   ;
 
 redundancy_clause
@@ -6646,7 +6928,7 @@ redundancy_clause
   ;
 
 reference_model
-  : 'REFERENCE'  reference_model_name 'ON'   '(' subquery ')'
+  : 'REFERENCE'  name 'ON'   '(' subquery ')'
    model_column_clauses  cell_reference_options?
   ;
 
@@ -6656,19 +6938,19 @@ reference_partition_desc
 
 reference_partitioning
   : 'PARTITION'  'BY'  'REFERENCE'   '('  constraint  ')'
-   (  '(' reference_partition_desc... ')'  )?
+   (  '(' reference_partition_desc+ ')'  )?
   ;
 
 references_clause
-  : 'REFERENCES'  ( schema '.' )? object (  '(' column ( ',' column )* ')'  )?
+  : 'REFERENCES'  ( schema '.' )? name (  '(' name ( ',' name )* ')'  )?
    ( 'ON'  'DELETE'   (  'CASCADE'  | 'SET'  'NULL'   ) )?
   ;
 
 register_logfile_clause
   : 'REGISTER'  ( 'OR'  'REPLACE'  )?
    ( 'PHYSICAL'  | 'LOGICAL'  )?
-  'LOGFILE'  ( file_specification ( ',' file_specification )*
-   ( 'FOR'  logminer_session_name )?
+  'LOGFILE'  file_specification ( ',' file_specification )*
+   ( 'FOR'  name )?
   ;
 
 regular_entry
@@ -6713,19 +6995,19 @@ remove_op
   ;
 
 rename_column_clause
-  : 'RENAME'  'COLUMN'  old_name 'TO'  new_name
+  : 'RENAME'  'COLUMN'  name 'TO'  name
   ;
 
 rename_disk_clause
   : 'RENAME'
-     (  'DISK'  old_disk_name 'TO'  new_disk_name ( ',' old_disk_name 'TO'  new_disk_name )*
+     (  'DISK'  name 'TO'  name ( ',' name 'TO'  name )*
    | 'DISKS'  'ALL'   )
   ;
 
 rename_index_partition
   : 'RENAME'
      (  'PARTITION'  partition | 'SUBPARTITION'  subpartition  )
-  'TO'  new_name
+  'TO'  name
   ;
 
 rename_lob_storage_clause
@@ -6733,18 +7015,18 @@ rename_lob_storage_clause
   ;
 
 rename_op
-  : 'RENAME'  pathExpr 'WITH'  stringLiteral (  (  'IGNORE'  | 'ERROR'   )  ')'  'ON'  'MISSING'  )?
+  : 'RENAME'  pathExpr 'WITH'  string (  (  'IGNORE'  | 'ERROR'   )  ')'  'ON'  'MISSING'  )?
   ;
 
 rename_partition_subpart
   : 'RENAME'   (  partition_extended_name
    | subpartition_extended_name
-    ) 'TO'  new_name
+    ) 'TO'  name
   ;
 
 replace_disk_clause
-  : 'REPLACE'  'DISK'  disk_name 'WITH'  'path_name' ( 'FORCE'  | 'NOFORCE'  )?
-   ( ',' disk_name 'WITH'  'path_name' ( 'FORCE'  | 'NOFORCE'  )? )*
+  : 'REPLACE'  'DISK'  name 'WITH'  string ( 'FORCE'  | 'NOFORCE'  )?
+   ( ',' name 'WITH'  string ( 'FORCE'  | 'NOFORCE'  )? )*
   ( 'POWER'  integer )? ( 'WAIT'  | 'NOWAIT'  )?
   ;
 
@@ -6761,19 +7043,18 @@ resize_disk_clause
   ;
 
 resource_parameters
-    : (   (  'SESSIONS_PER_USER'
-    | 'CPU_PER_SESSION'
-    | 'CPU_PER_CALL'
-    | 'CONNECT_TIME'
-    | 'IDLE_TIME'
-    | 'LOGICAL_READS_PER_SESSION'
-    | 'LOGICAL_READS_PER_CALL'
-    | 'COMPOSITE_LIMIT'
-     )
-    (  integer | 'UNLIMITED'  | 'DEFAULT'   )
-  | 'PRIVATE_SGA'
-     (  size_clause | 'UNLIMITED'  | 'DEFAULT'   )
+  : ( 'SESSIONS_PER_USER'
+  | 'CPU_PER_SESSION'
+  | 'CPU_PER_CALL'
+  | 'CONNECT_TIME'
+  | 'IDLE_TIME'
+  | 'LOGICAL_READS_PER_SESSION'
+  | 'LOGICAL_READS_PER_CALL'
+  | 'COMPOSITE_LIMIT'
    )
+  (  integer | 'UNLIMITED'  | 'DEFAULT'   )
+  | 'PRIVATE_SGA' (  size_clause | 'UNLIMITED'  | 'DEFAULT'   )
+
   ;
 
 result_cache_clause
@@ -6849,18 +7130,21 @@ root_query_field
   ;
 
 root_query_field_name
-  : object_type_name_lower
+  : name
   ;
 
 routine_clause
-  : ( schema '.' )? ( type. | package. )?
-   (  function | procedure | method  )
-  (  '@' dblink_name )?
+  : ( schema '.' )? ( name '.' )?
+   name
+  (  '@' name )?
    '('  ( argument ( ',' argument )* )?  ')'
   ;
 
+argument
+  : name ':' value ;
+
 row_limiting_clause
-  : ( 'OFFSET'  offset  (  'ROW'  | 'ROWS'   ) )?
+  : ( 'OFFSET'  expr  (  'ROW'  | 'ROWS'   ) )?
   ( fetch_clause
    row_limiting_partition_clause
    row_specification
@@ -6868,9 +7152,26 @@ row_limiting_clause
   )?
   ;
 
-row_limiting_partition_clause
-  : ( '('  partition_count (  (  'PARTITION'  | 'PARTITIONS'   ) 'BY'  )? partition_by_expr ','  ')' )*
+fetch_clause
+  : 'FETCH' ( 'EXACT' | 'APPROX' | 'APPROXIMATE' )? ( 'FIRST' 'NUMBER'? 'TO'? 'NUMBER'? | 'NEXT' )
   ;
+
+accuracy_clause
+  : 'WITH'? 'TARGET'? 'ACCURACY'
+    ( expr 'PERCENT'?
+    | 'PARAMETERS'
+      ( '(' 'EFSEARCH' expr ( ',' 'NEIGHBOR' 'PARTITION' 'PROBES' expr )? ')'
+      | '(' 'NEIGHBOR' 'PARTITION' 'PROBES' expr ( ',' 'EFSEARCH' expr )? ')'
+      )
+    )
+  ;
+
+row_limiting_partition_clause
+  : '(' row_limiting_partition ( ',' row_limiting_partition )* ')'
+  ;
+
+row_limiting_partition
+  : integer (  (  'PARTITION'  | 'PARTITIONS'   ) 'BY'  )? expr ;
 
 row_movement_clause
     : (  'ENABLE'  | 'DISABLE'   ) 'ROW'  'MOVEMENT'
@@ -6895,14 +7196,14 @@ row_pattern_clause
     row_pattern_measures?
     row_pattern_rows_per_match?
     row_pattern_skip_to?
-   'PATTERN'   '(' row_pattern ')'
+   'string'   '(' row_pattern ')'
     row_pattern_subset_clause?
    'DEFINE'  row_pattern_definition_list
     ')'
   ;
 
 row_pattern_definition
-  : variable_name 'AS'  condition
+  : name 'AS'  condition
   ;
 
 row_pattern_definition_list
@@ -6927,15 +7228,15 @@ row_pattern_measures
 
 row_pattern_nav_compound
     : (  'PREV'  | 'NEXT'   )
-   '('  ( 'RUNNING'  | 'FINAL'  )?  (  'FIRST'  | 'LAST'   )  '('  expr ( ',' offset )?  ')'  ( ',' offset)?  ')'
+   '('  ( 'RUNNING'  | 'FINAL'  )?  (  'FIRST'  | 'LAST'   )  '('  expr ( ',' expr )?  ')'  ( ',' expr)?  ')'
   ;
 
 row_pattern_nav_logical
-  : ( 'RUNNING'  | 'FINAL'  )?  (  'FIRST'  | 'LAST'   )  '('  expr ( ',' offset )?  ')'
+  : ( 'RUNNING'  | 'FINAL'  )?  (  'FIRST'  | 'LAST'   )  '('  expr ( ',' expr )?  ')'
   ;
 
 row_pattern_nav_physical
-    : (  'PREV'  | 'NEXT'   )  '('  expr ( ',' offset )?  ')'
+    : (  'PREV'  | 'NEXT'   )  '('  expr ( ',' expr )?  ')'
   ;
 
 row_pattern_navigation_func
@@ -6957,19 +7258,19 @@ row_pattern_permute
   ;
 
 row_pattern_primary
-  : variable_name
+  : name
   | '$'
   | '^'
   |  '('   row_pattern?   ')'
-  |  ( - row_pattern - )
+  |  '-' row_pattern '-'
   | row_pattern_permute
   ;
 
 row_pattern_quantifier
-  : '*' ( '? ' )?
-  | '+' ( '? ' )?
-  | '? ' ( '? ' )?
-  |  (   unsigned_integer?  ','  unsigned_integer?   ) ( '? ' )?
+  : '*' ( '?' )?
+  | '+' ( '?' )?
+  | '?' ( '?' )?
+  |  (   unsigned_integer?  ','  unsigned_integer?   ) ( '?' )?
   |  (  unsigned_integer  )
   ;
 
@@ -6989,9 +7290,9 @@ row_pattern_skip_to
   : 'AFTER'  'MATCH'   (
    'SKIP'  'TO'  'NEXT'  'ROW'
     | 'SKIP'  'PAST'  'LAST'  'ROW'
-    | 'SKIP'  'TO'  'FIRST'  variable_name
-   | 'SKIP'  'TO'  'LAST'  variable_name
-   | 'SKIP'  'TO'  variable_name
+    | 'SKIP'  'TO'  'FIRST'  name
+   | 'SKIP'  'TO'  'LAST'  name
+   | 'SKIP'  'TO'  name
     )
   ;
 
@@ -7000,7 +7301,7 @@ row_pattern_subset_clause
   ;
 
 row_pattern_subset_item
-  : variable_name '='  '('  variable_name ( ',' variable_name )?  ')'
+  : name '='  '('  name ( ',' name )?  ')'
   ;
 
 row_pattern_term
@@ -7008,31 +7309,31 @@ row_pattern_term
   ;
 
 row_specification
-  : ( rowcount | percent 'PERCENT'  )?  (  'ROW'  | 'ROWS'   )  (  'ONLY'  | 'WITH'  'TIES'   )
+  : ( expr 'PERCENT'?  )?  (  'ROW'  | 'ROWS'   )  (  'ONLY'  | 'WITH'  'TIES'   )
   ;
 
 sample_clause
   : 'SAMPLE'   'BLOCK'? 
-    '(' sample_percent ')'
-   ( 'SEED'   '(' seed_value ')'  )?
+    '(' expr ')'
+   ( 'SEED'   '(' expr ')'  )?
   ;
 
 scalar_field_name
-    : (  lower_case_name | quoted_name  )
+    : (  lower_case_name | QUOTED  )
   ;
 
 schema_name_lower
-     : (  lower_case_name | quoted_name  )
+     : (  lower_case_name | QUOTED  )
   ;
 
 scoped_table_ref_constraint
-    : (  'SCOPE'  'FOR'   '('  (  ref_column | ref_attribute  ) ')'
-   'IS'  ( schema '.' )?  (  scope_table_name | c_alias  )
+    : (  'SCOPE'  'FOR'   '(' name ')'
+   'IS'  ( schema '.' )?  (  name | c_alias  )
    )
   ;
 
 scrub_clause
-  : 'SCRUB'  ( 'FILE'  'ASM_filename' | 'DISK'  disk_name )?
+  : 'SCRUB'  ( 'FILE'  'ASM_filename' | 'DISK'  name )?
    ( 'REPAIR'  | 'NOREPAIR'  )?
    ( 'POWER'   (  'AUTO'  | 'LOW'  | 'HIGH'  | 'MAX'   ) )?
    ( 'WAIT'  | 'NOWAIT'  )?
@@ -7054,7 +7355,7 @@ search_clause
   ;
 
 searched_case_expression
-  : ( 'WHEN'  condition 'THEN'  return_expr )+
+  : ( 'WHEN'  condition 'THEN'  expr )+
   ;
 
 secret_management_clauses
@@ -7070,21 +7371,20 @@ security_clause
   ;
 
 security_clauses
-    : (   (  'ENABLE'  | 'DISABLE'   ) 'RESTRICTED'  'SESSION'
-    | 'SET'  'ENCRYPTION'  'WALLET'  'OPEN'
-    'IDENTIFIED'  'BY'   (  quoted_name | quoted_name  )
-   | 'SET'  'ENCRYPTION'  'WALLET'  'CLOSE'
-    ( 'IDENTIFIED'  'BY'   (  quoted_name | quoted_name  ) )?
+    :   (  'ENABLE'  | 'DISABLE'   ) 'RESTRICTED'  'SESSION'
+    | 'SET'  'ENCRYPTION'  'WALLET'  'OPEN' 'IDENTIFIED'  'BY' QUOTED
+   | 'SET'  'ENCRYPTION'  'WALLET'  'CLOSE' ( 'IDENTIFIED'  'BY' QUOTED )?
    | set_encryption_key
-   )
+
   ;
 
 segment_attributes_clause
     : (  physical_attributes_clause
-  | ( 'TABLESPACE'  tablespace | 'TABLESPACE'  'SET'  tablespace_set )
-  | logging_clause
-   )+
-  ;
+//      | 'TABLESPACE'  name
+      | 'TABLESPACE' 'SET'?  name
+      |logging_clause
+      )+
+    ;
 
 segment_management_clause
   : 'SEGMENT'  'SPACE'  'MANAGEMENT'   (  'AUTO'  | 'MANUAL'   )
@@ -7095,23 +7395,21 @@ self_clause
    ;
 
 select_list
-    : (  *
-  |  (  query_name.*
-   | ( schema '.' )?  (  table | view | materialized view  ) .*
-   | t_alias.*
+  :   '*'
+  |  ( ( schema '.' )?  name '.' '*'
+   | t_alias '.' '*'
    | expr (  'AS'?   c_alias )?
     )
-   ( ','  (  query_name.*
-   | ( schema '.' )?  (  table | view | materialized view  ) .*
-   | t_alias.*
+   ( ','  ( ( schema '.' )?  name '.' '*'
+   | t_alias '.' '*'
    | expr (  'AS'?   c_alias )?
     )
    )*
-   )
+
   ;
 
 selection
-    : (  field | fragment_spread  )
+    :   field | fragment_spread
   ;
 
 selection_list
@@ -7139,12 +7437,12 @@ set_encryption_key
     : (  'SET'  'ENCRYPTION'  'KEY'
     'IDENTIFIED'  'BY'
      (
-   quoted_name
+   QUOTED
     (  'WITH'  'BACKUP'  'USING'  backup_identifier
-   | 'REVERSE'  'MIGRATE'  'USING'  quoted_name 'WITH'  'BACKUP'
+   | 'REVERSE'  'MIGRATE'  'USING'  QUOTED 'WITH'  'BACKUP'
     ( 'USING'  backup_identifier )?
     )
-   | quoted_name 'MIGRATE'  'USING'  quoted_name
+   | QUOTED 'MIGRATE'  'USING'  QUOTED
     )
    )
   ;
@@ -7203,17 +7501,17 @@ set_subpartition_template
   ;
 
 set_time_zone_clause
-  : 'SET'  'TIME_ZONE'  '='    ' (   (  '+' | '-'  ) hh ':' mi | time_zone_region  )'
+  : 'SET'  'TIME_ZONE'  '='     (   (  '+' | '-'  ) integer ':' integer | time_zone_region  )
   ;
 
 shards_clause
-  : 'SHARDS'   '('  ( schema '.')?  (  table | view  )  ')'
+  : 'SHARDS'   '('  ( schema '.')?  name  ')'
   ;
 
 share_clause
   : 'HIERARCHY'  hierarchy_ref
     (  'PARENT'
-    | 'LEVEL'  level_ref
+    | 'LEVEL'  name
    | 'MEMBER'  member_expression
     )
   ;
@@ -7231,31 +7529,33 @@ shrink_clause
   ;
 
 shutdown_dispatcher_clause
-  : 'SHUTDOWN'   'IMMEDIATE'?   dispatcher_name
+  : 'SHUTDOWN'   'IMMEDIATE'?   name
   ;
 
 simple_case_expression
   : expr
-   ( 'WHEN'  comparison_expr 'THEN'  return_expr )+
+   ( 'WHEN'  expr 'THEN'  expr )+
   ;
 
 simple_expression
-    : (  ( query_name.
-   | ( schema '.')?  (  table '.' | view '.' | materialized view '.'  )
+    :  ( name '.'
+   | ( schema '.')?  name '.'
    | t_alias.
    )?  (  column | 'ROWID'   )
   | 'ROWNUM'
    | string
   | number
-  | sequence.  (  'CURRVAL'  | 'NEXTVAL'   )
+  | sequence '.'  (  'CURRVAL'  | 'NEXTVAL'   )
   | 'NULL'
    | 'TRUE'
    | 'FALSE'
-    )
+
   ;
 
+sequence : name ;
+
 simple_object_type_name_lower
-     : (  lower_case_name | quoted_name  )
+     : (  lower_case_name | QUOTED  )
   ;
 
 single_column_for_loop
@@ -7264,7 +7564,7 @@ single_column_for_loop
    | subquery
     )
     ')'
-   | ( 'LIKE'  pattern )? 'FROM'  literal 'TO'  literal
+   | ( 'LIKE'  string )? 'FROM'  literal 'TO'  literal
     (  'INCREMENT'  | 'DECREMENT'   ) literal
     )
   ;
@@ -7295,7 +7595,7 @@ sort_op
   ;
 
 source_clause
-  : ( schema '.' )? fact_table_or_view  'REMOTE'?    '('  (  'AS'?   alias )?  ')'
+  : ( schema '.' )? name  'REMOTE'?    '('  (  'AS'?   alias )?  ')'
   ;
 
 source_file_directory
@@ -7332,14 +7632,14 @@ split_nested_table_part
   ;
 
 split_partitionset
-  : 'SPLIT'  'PARTITIONSET'  quoted_name
+  : 'SPLIT'  'PARTITIONSET'  QUOTED
    'INTO'
      (  range_partitionset_clause | list_partitionset_clause  ) ','
-   'PARTITIONSET'  partition_set
-   ( 'TABLESPACE'  'SET'  tablespace_set")?
+   'PARTITIONSET'  name
+   ( 'TABLESPACE'  'SET'  name )?
    ( 'LOB'   '('  '(' lob_column_name ')' ( ',' lob_column_name)* ')'  'STORE'  'AS'
-     '('  'TABLESPACE'  'SET'   '('   '(' tablespace_set ')' ( ',' tablespace_set)*  ')'  )?
-   ( 'SUBPARTITIONS'  'STORE'  'IN'   '('   '(' tablespace_set ')' ( ',' tablespace_set)*  ')'  )?
+     '('  'TABLESPACE'  'SET'   '('   '(' name ')' ( ',' name)*  ')'  )?
+   ( 'SUBPARTITIONS'  'STORE'  'IN'   '('   '(' name ')' ( ',' name)*  ')'  )?
   ;
 
 split_table_partition
@@ -7383,16 +7683,16 @@ sql_format
 
 standard_actions
   : 'ACTIONS'
-     (   (  object_action | 'ALL'   ) (  '('  column ( ',' column  ')' )*
-   'ON'   (  'DIRECTORY'  directory_name
-   | 'MINING'  'MODEL'  ( schema '.' )? object_name
-   | ( schema '.' )? object_name  )
+     (   (  object_action | 'ALL'   )  '(' name ( ',' name ')' )*
+   'ON'   (  'DIRECTORY'  name
+   | 'MINING'  'MODEL'  ( schema '.' )? name
+   | ( schema '.' )? name  )
    |  (  system_action | 'ALL'   )
     )
    (  (  object_action | 'ALL'   )
-   'ON'   (  'DIRECTORY'  directory_name
-   | 'MINING'  'MODEL'  ( schema '.' )? object_name
-   | ( schema '.' )? object_name  )
+   'ON'   (  'DIRECTORY'  name
+   | 'MINING'  'MODEL'  ( schema '.' )? name
+   | ( schema '.' )? name  )
    |  (  system_action | 'ALL'   ) )*
   ;
 
@@ -7492,14 +7792,14 @@ striping_clause
   ;
 
 sub_av_clause
-  : 'USING'  ( schema '.' )? base_av_name  hierarchies_clause?
+  : 'USING'  ( schema '.' )? name  hierarchies_clause?
    filter_clauses?  add_meas_clause?
   ;
 
 subpartition_by_hash
-  : 'SUBPARTITION'  'BY'  'HASH'   '(' column ( ',' column )* ')'
+  : 'SUBPARTITION'  'BY'  'HASH'   '(' name ( ',' name )* ')'
    ( 'SUBPARTITIONS'  integer
-   ( 'STORE'  'IN'   '(' tablespace ( ',' tablespace )* ')'  )?
+   ( 'STORE'  'IN'   '(' name ( ',' name )* ')'  )?
    | subpartition_template
    )?
   ;
@@ -7552,8 +7852,8 @@ subquery
   ;
 
 subquery_factoring_clause
-  : query_name  '(' ( c_alias ( ',' c_alias)*)? ')'  'AS'   '(' subquery ')'  search_clause? cycle_clause?
-  ( ',' query_name  '(' ( c_alias ( ',' c_alias)*)? ')'  'AS'   '(' subquery ')'  search_clause? cycle_clause? )*
+  : name  '(' ( c_alias ( ',' c_alias)*)? ')'  'AS'   '(' subquery ')'  search_clause? cycle_clause?
+  ( ',' name  '(' ( c_alias ( ',' c_alias)*)? ')'  'AS'   '(' subquery ')'  search_clause? cycle_clause? )*
   ;
 
 subquery_restriction_clause
@@ -7563,9 +7863,8 @@ subquery_restriction_clause
   ;
 
 substitutable_column_clause
-    : (   'ELEMENT'?   'IS'  'OF'   'TYPE'?    '('  'ONLY'  type  ')'
+  : 'ELEMENT'?   'IS'  'OF'   'TYPE'?    '('  'ONLY'  type  ')'
   |  'NOT'?   'SUBSTITUTABLE'  'AT'  'ALL'  'LEVELS'
-    )
   ;
 
 supplemental_db_logging
@@ -7648,7 +7947,7 @@ table_compression
    ;
 
 table_index_clause
-  : ( schema '.' )? table  t_alias?
+  : ( schema '.' )? name t_alias?
    '(' index_expr ( 'ASC'  | 'DESC'  )?
    ( ',' index_expr ( 'ASC'  | 'DESC'  )? )* ')'
     index_properties?
@@ -7704,8 +8003,8 @@ table_properties
    logical_replication_clause?
    flashback_archive_clause?
   ( 'ROW'  'ARCHIVAL'  )?
-  (  (  'AS'  subquery  ) |  (  'FOR'  'EXCHANGE'  'WITH'  'TABLE'  ( schema '.' )? table  ) )?
-  ( ( 'FOR'  'STAGING'  )?
+  (  (  'AS'  subquery  ) |  (  'FOR'  'EXCHANGE'  'WITH'  'TABLE'  ( schema '.' )? name  ) )?
+   ( 'FOR'  'STAGING'  )?
   ;
 
 table_reference
@@ -7784,7 +8083,7 @@ tempfile_reuse_clause
 temporary_tablespace_clause
     : (   (  'TEMPORARY'  'TABLESPACE'  ( 'IF'  'NOT'  'EXISTS'  )?  )
   |  (  'LOCAL'  'TEMPORARY'  'TABLESPACE'  'FOR'   (  'ALL'  | 'LEAF'   )  )
-   ) tablespace
+   ) name
   ( 'TEMPFILE'  file_specification ( ',' file_specification )* )?
    tablespace_group_clause?
    extent_management_clause?
@@ -7837,12 +8136,12 @@ undo_mode_clause
 
 undo_tablespace
     : ( 'BIGFILE'  | 'SMALLFILE'  )?
-  'UNDO'  'TABLESPACE'  tablespace
+  'UNDO'  'TABLESPACE'  name
    ( 'DATAFILE'  file_specification ( ',' file_specification )*)?
   ;
 
 undo_tablespace_clause
-  : 'UNDO'  'TABLESPACE'  ( 'IF'  'NOT'  'EXISTS'  )? tablespace
+  : 'UNDO'  'TABLESPACE'  ( 'IF'  'NOT'  'EXISTS'  )? name
    ( 'DATAFILE'  file_specification ( ',' file_specification )* )?
     extent_management_clause?
     tablespace_retention_clause?
@@ -7907,9 +8206,9 @@ update_global_index_clause
    ;
 
 update_index_clauses
-    : (  update_global_index_clause
+    : update_global_index_clause
   | update_all_indexes_clause
-   )
+
   ;
 
 update_index_partition
@@ -7919,9 +8218,9 @@ update_index_partition
 
 update_index_subpartition
   : 'SUBPARTITION'   subpartition?
-   ( 'TABLESPACE'  tablespace )?
+   ( 'TABLESPACE'  name )?
   ( ',' 'SUBPARTITION'   subpartition?
-   ( 'TABLESPACE'  tablespace )?
+   ( 'TABLESPACE'  name )?
   )*
   ;
 
@@ -7956,8 +8255,8 @@ user_clauses
   ;
 
 user_tablespaces_clause
-  : 'USER_TABLESPACES'  '='     (   '('  'tablespace' ( ',' 'tablespace' )*  ')'
-   | 'ALL'  ( 'EXCEPT'   '('  'tablespace' ( ',' 'tablespace' )*  ')'  )?
+  : 'USER_TABLESPACES'  '='     (   '('  'name' ( ',' 'name' )*  ')'
+   | 'ALL'  ( 'EXCEPT'   '('  'name' ( ',' 'name' )*  ')'  )?
    | 'NONE'
      )
    ( 'SNAPSHOT'  'COPY'  | 'NO'  'DATA'  | 'COPY'  | 'MOVE'  | 'NOCOPY'  )?
@@ -7971,31 +8270,31 @@ usergroup_clauses
   ;
 
 using_clause
-  : 'USING'  ( schema '.' )? fact_table_or_view (  'AS'?   alias )?
+  : 'USING'  ( schema '.' )? name (  'AS'?   alias )?
   ;
 
 using_function_clause
-  : 'USING'  ( schema '.' )? ( package. | type. )? function_name
+  : 'USING'  ( schema '.' )? ( name '.' )? name
   ;
 
 using_index_clause
   : 'USING'  'INDEX'
-     (  ( schema '.' )? index
+     (  ( schema '.' )? name
    |  '(' create_index_statement ')'
    | index_properties
     )
   ;
 
 using_snapshot_clause
-  : 'USING'  'SNAPSHOT'   (  snapshot_name | 'AT'  'SCN'  snapshot_'SCN'  | 'AT'  snapshot_timestamp  )
+  : 'USING'  'SNAPSHOT'   (  name | 'AT'  'SCN'  'snapshot_SCN'  | 'AT'  snapshot_timestamp  )
   ;
 
 using_statistics_type
-  : 'USING'   (  ( schema '.' )? statistics_type | 'NULL'   )
+  : 'USING'   (  ( schema '.' )? name | 'NULL'   )
   ;
 
 using_type_clause
-  : 'USING'  ( schema '.' )? implementation_type  array_DML_clause?
+  : 'USING'  ( schema '.' )? name  array_DML_clause?
   ;
 
 validation_clauses
@@ -8007,7 +8306,7 @@ validation_clauses
 
 values_clause
     : '('  'VALUES'   '('  expr ( ',' expr )*  ')'  ( ','  '('  expr ( ',' expr)* ')'  )?  ')'
-   ( ( 'AS') ? t_alias  '('  c_alias ( ',' c_alias )*  ')'  )?
+   ( 'AS'? t_alias  '('  c_alias ( ',' c_alias )*  ')'  )?
     ')'
   ;
 
@@ -8084,8 +8383,8 @@ wildcard
   ;
 
 window_clause
-  : 'WINDOW'  window_name 'AS'   '('  window_specification  ')'
-   ( ',' window_name 'AS'   '('  window_specification  ')' )*
+  : 'WINDOW'  name 'AS'   '('  window_specification  ')'
+   ( ',' name 'AS'   '('  window_specification  ')' )*
   ;
 
 window_expression
@@ -8116,7 +8415,7 @@ windowing_clause
   ;
 
 window_specification
-    : existing_window_name?
+    : name?
     query_partition_clause?
     order_by_clause?
     windowing_clause?
@@ -8130,22 +8429,22 @@ xml_attributes_clause
   : 'XMLATTRIBUTES'
      '('  ( 'ENTITYESCAPING'  | 'NOENTITYESCAPING'  )?
    ( 'SCHEMACHECK'  | 'NOSCHEMACHECK'  )?
-   value_expr (  (  ( 'AS') ? c_alias  ) |  (  'AS'  'EVALNAME'  value_expr  ) )?
-   ( ',' value_expr (  (  ( 'AS') ? c_alias  ) |  (  'AS'  'EVALNAME'  value_expr  ) )? )*
+   value_expr (  (  'AS'? c_alias  ) |  (  'AS'  'EVALNAME'  value_expr  ) )?
+   ( ',' value_expr (  (  'AS'? c_alias  ) |  (  'AS'  'EVALNAME'  value_expr  ) )? )*
     ')'
   ;
 
 xmlnamespaces_clause
   : 'XMLNAMESPACES'
-     '('   (  string 'AS'  identifier  ) |  (  'DEFAULT'  string  )
-   ( ','  (  string 'AS'  identifier  ) |  (  'DEFAULT'  string  ) )*
+     '('   (  string 'AS'  name  ) |  (  'DEFAULT'  string  )
+   ( ','  (  string 'AS'  name  ) |  (  'DEFAULT'  string  ) )*
     ')'
   ;
 
 xml_passing_clause
   : 'PASSING'  ( 'BY'  'VALUE'  )?
-   expr ( 'AS'  identifier )?
-   ( ',' expr ( 'AS'  identifier )?
+   expr ( 'AS'  name )?
+   ( ',' expr ( 'AS'  name )?
    )*
   ;
 
@@ -8164,8 +8463,8 @@ xmlindex_clause
   ;
 
 xmlschema_spec
-    : ( 'XMLSCHEMA'  XMLSchema_'URL'  )?
-  'ELEMENT'   (  element | XMLSchema_'URL'  '#' element  )
+    : ( 'XMLSCHEMA'  XMLSchema_URL  )?
+  'ELEMENT'   (  element | XMLSchema_URL  '#' element  )
    ( 'STORE'  'ALL'  'VARRAYS'  'AS'   (  'LOBS'  | 'TABLES'   ) )?
    (  (  'ALLOW'  | 'DISALLOW'   ) 'NONSCHEMA'  )?
    (  (  'ALLOW'  | 'DISALLOW'   ) 'ANYSCHEMA'  )?
@@ -8200,7 +8499,7 @@ xmltype_storage
 
 xmltype_table
   : 'OF'  'XMLTYPE'
-    (  '(' oject_properties ')'  )?
+    (  '(' object_properties ')'  )?
    ( 'XMLTYPE'  XMLType_storage )?
     XMLSchema_spec?
     XMLType_virtual_columns?
@@ -8221,9 +8520,11 @@ xmltype_virtual_columns
   : 'VIRTUAL'  'COLUMNS'   '('  column 'AS'   '(' expr ')'  ( ',' column 'AS'   '(' expr ')'  )*  ')'
   ;
 
+column : name ;
+
 ym_iso_format
-  : ( -)? 'P'  ( years 'Y'  )? ( months 'M') ? ( days 'D') ?
-   ( 'T'  ( hours 'H') ? ( minutes 'M') ? ( seconds ( . frac_secs)? 'S'  )? )?
+  : '-'? 'P'  ( integer 'Y'  )? ( integer 'M') ? ( integer 'D') ?
+   ( 'T'  ( integer 'H') ? ( integer 'M') ? ( integer ( '.' integer)? 'S'  )? )?
   ;
 
 zero_downtime_software_patching_clauses
@@ -8231,16 +8532,16 @@ zero_downtime_software_patching_clauses
    ;
 
 zonemap_attributes
-    : (  'TABLESPACE'  tablespace
+    : (  'TABLESPACE'  name
   | 'SCALE'  integer
-  | 'CACHE'  | 'NOCACHE'
+  | 'CACHE'
+  | 'NOCACHE'
     )+
   ;
 
 zonemap_clause
-    : (  'WITH'  'MATERIALIZED'  'ZONEMAP'  (  '('  zonemap_name  ')'  )?  )
-  |
-   (  'WITHOUT'  'MATERIALIZED'  'ZONEMAP'   )
+    :  'WITH'  'MATERIALIZED'  'ZONEMAP'  (  '('  name  ')'  )?
+  |  'WITHOUT'  'MATERIALIZED'  'ZONEMAP'
   ;
 
 zonemap_refresh_clause
@@ -8250,39 +8551,68 @@ zonemap_refresh_clause
   ;
 
 
-digit
-    : (  0 | ... | 9  )
+
+ROWID
+  : [+/A-Z0-9]+ ;
+
+ID
+  : [_A-Z0-9]+ ;
+
+DIGIT
+    : [0-9]
   ;
 
    number
   : ( '+' | '-' )?
-   (  digit digit* ( . )? ( digit digit* )?
-  | . digit digit*
+   (  DIGIT DIGIT* ( '.' )? ( DIGIT DIGIT* )?
+  | '.' DIGIT DIGIT*
    )
-  ( ( e | 'E'  )? ( '+' | '-' )? digit digit* )? ( f | 'F'  | d | 'D'  )?
+  ( ( 'e' | 'E'  )? ( '+' | '-' )? DIGIT DIGIT* )? ( 'f' | 'F'  | 'd' | 'D'  )?
   ;
 
 
+name_continue
+    :   LETTER | DIGIT | '_'
+  ;
+
+name_continue_lower
+     :   LOWER_LETTER | DIGIT | '_'
+  ;
+
+name_start
+    :   LETTER | '_'
   ;
 
   lower_case_name
-     : (  lower_letter | _  ) name_continue_lower*
+     : (  LOWER_LETTER | '_'  ) name_continue_lower*
   ;
 
-lower_letter
-     : (  a | ... | z  )
+LOWER_LETTER
+     : [a-z]
   ;
 
-upper_letter
-    : (  'A'  | ... | 'Z'   )
+UPPER_LETTER
+    : [A-Z] ;
+
+LETTER
+    :  UPPER_LETTER | LOWER_LETTER
+  ;
+
 
 string
-  : (  ( 'N'  | n ) )?
+  : ( 'N'  | 'n' )?
    (  'c*'
-  |  (  'Q'  | q  ) 'quote_delimiter c c* quote_delimiter'
+  |  (  'Q'  | 'q'  ) ''' quote_delimiter c c* quote_delimiter '''
    )
   ;
 
-quoted_name
-    : " any_char "
+QUOTED
+    : '"' ( ~'"' )* '"'
   ;
+
+
+HINT
+  : ('/*+' ( '/'+ | ~ [/*] | '/'+ ~ [/*] | '*'+ ~ [/*] )* '*'* '*/') ;
+
+BlockComment
+  : ('/*' ('/'* BlockComment | ~ [/*] | '/'+ ~ [/*] | '*'+ ~ [/*])* '*'* '*/') -> channel (HIDDEN) ;
