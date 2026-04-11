@@ -2196,6 +2196,8 @@ STRING
   | TAG .*? TAG
   ;
 
+gorp : . ;
+
 UnicodeEscapeStringConstant
   : 'U' '&' '\'' ( '\'\'' | ~ '\'' )* '\''
   // https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-STRINGS-ESCAPE
@@ -2233,6 +2235,9 @@ VARIABLE
 
 LineComment
   : '--' ~ [\r\n]* -> channel (HIDDEN) ;
+
+HINT
+  : ('/*+' ( '/'+ | ~ [/*] | '/'+ ~ [/*] | '*'+ ~ [/*] )* '*'* '*/') ;
 
 BlockComment
   : ('/*' ('/'* BlockComment | ~ [/*] | '/'+ ~ [/*] | '*'+ ~ [/*])* '*'* '*/') -> channel (HIDDEN) ;
